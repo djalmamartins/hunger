@@ -9,6 +9,21 @@
   /* confirmação simples: o primeiro toque pergunta, o segundo faz */
   $$('[data-sure]').forEach(b => b.onclick = e => { if (b.dataset.armed) return; e.preventDefault(); b.dataset.armed = 1; const old = b.textContent; b.title = b.dataset.sure; b.textContent = 'Confirmar?'; setTimeout(() => { delete b.dataset.armed; b.textContent = old; }, 4000); });
 
+  /* ponto da loja no mapa */
+  $$('[data-point]').forEach(box => {
+    const field = $('[name=point]', box), note = $('[data-point-note]', box), see = $('[data-see]', box);
+    const show = () => { const v = field.value.trim(); see.hidden = !v; see.href = /^https:\/\//.test(v) ? v : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v.replace(/\s/g, '')); };
+    field.oninput = show; show();
+    $('[data-here]', box).onclick = () => {
+      if (!navigator.geolocation) { note.textContent = 'Este aparelho não informa a localização. Cole o link do Google Maps.'; return; }
+      note.textContent = 'Procurando onde você está...';
+      navigator.geolocation.getCurrentPosition(p => {
+        field.value = p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6); show();
+        const m = Math.round(p.coords.accuracy); note.textContent = m > 60 ? `Localização aproximada, com erro de até ${m} metros. Confira no mapa antes de salvar.` : 'Pronto. Confira no mapa e salve.';
+      }, () => { note.textContent = 'Não conseguimos a sua localização. Libere no navegador ou cole o link do Google Maps.'; }, { enableHighAccuracy: true, timeout: 15000 });
+    };
+  });
+
   const ask = $('[data-ask]');
   $$('[data-refuse]').forEach(b => b.onclick = e => { e.preventDefault(); $('form', ask).action = b.form.action; $('h2', ask).textContent = 'Recusar o pedido #' + b.dataset.refuse + '?'; ask.showModal(); });
   if (ask) $('[data-no]', ask).onclick = () => ask.close();

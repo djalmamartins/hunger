@@ -7,6 +7,7 @@ namespace Source\Catalog;
 use Source\Orders\Checkout;
 use Source\Platform\Modules;
 use Source\Support\Audit;
+use Source\Support\MapPoint;
 use Source\Support\ValidationError;
 use Source\Tenancy\TenantContext;
 use Source\Tenancy\TenantRepository;
@@ -339,7 +340,7 @@ final class StoreAdmin extends TenantRepository
             throw new ValidationError('O tempo de preparo precisa ficar entre 5 e 240 minutos.');
         }
         $before = $this->store();
-        $row = Cities::ofStore($d, $before) + ['name' => self::text($d, 'name', 160, 'Informe o nome da loja.'), 'description' => self::text($d, 'description', 255), 'phone' => substr(digits($d['phone'] ?? ''), 0, 11) ?: null,
+        $row = Cities::ofStore($d, $before) + (isset($d['point']) ? MapPoint::parse((string)$d['point']) : []) + ['name' => self::text($d, 'name', 160, 'Informe o nome da loja.'), 'description' => self::text($d, 'description', 255), 'phone' => substr(digits($d['phone'] ?? ''), 0, 11) ?: null,
             'cuisine_id' => $cuisine > 0 ? $cuisine : null, 'prep_minutes' => $prep, 'min_order' => self::price($d, 'min_order', 'Confira o pedido mínimo.', true) ?? '0.00',
             'accepts_pickup' => empty($d['accepts_pickup']) ? 0 : 1, 'street' => self::text($d, 'street', 160), 'number' => self::text($d, 'number', 20),
             'district' => self::text($d, 'district', 80)];
