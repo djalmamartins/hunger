@@ -6,6 +6,7 @@ namespace Source\Delivery;
 
 use PDO;
 use Source\Core\Connect;
+use Source\Orders\Handoff;
 use Source\Orders\OrderError;
 use Source\Orders\Orders;
 use Source\Orders\Status;
@@ -63,7 +64,14 @@ final class CourierDesk
         $stmt = $this->db->prepare(self::SELECT . ' WHERE o.courier_id = :c AND o.status IN (' . ($done ? "'completed'" : "'ready','delivering'") . ') ORDER BY o.created_at DESC LIMIT 50');
         $stmt->execute(['c' => $this->courier->id]);
         $rows = Orders::attachItems($this->db, $stmt->fetchAll());
-        return $done ? array_map([$this, 'hideCustomer'], $rows) : $rows;
+        if ($done) {
+            return array_map([$this, 'hideCustomer'], $rows);
+        }
+        $handoff = new Handoff($this->db);
+        foreach ($rows as $o) {
+            $o->pickup_code = $handoff->pickupCode($o);
+        }
+        return $rows;
     }
 
     public function setOnline(bool $online): void
@@ -90,14 +98,15 @@ final class CourierDesk
             ->execute(['c' => $this->courier->id, 'u' => $uuid]);
     }
 
-    /** Retirou na loja (pronto → em entrega) ou entregou (em entrega → concluído). */
-    public function advance(string $uuid): string
+    /** Entregou: confere o código do cliente e registra como recebeu. A retirada quem libera é a loja. */
+    public function advance(string $uuid, string $code, ?string $received = null): string
     {
         foreach ($this->mine() as $order) {
             if ($order->uuid === $uuid) {
-                $to = $order->status === Status::READY ? Status::DELIVERING : Status::COMPLETED;
-                Orders::transition($this->db, $order, $to, (int)$this->courier->user_id);
-                return $to;
+                if ($order->status === Status::READY) {
+                    throw new OrderError('Fale o seu código na loja. Ela confere e libera o pedido.', 'store_release');
+                }
+                return (new Handoff($this->db))->confirm($order, $code, (int)$this->courier->user_id, $received);
             }
         }
         throw new OrderError('Esta entrega não está com você.');

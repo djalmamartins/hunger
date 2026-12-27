@@ -48,7 +48,7 @@ final class Entregador extends Base
         $tab = in_array($_GET['aba'] ?? '', ['rota', 'concluidas'], true) ? $_GET['aba'] : 'novos';
         $new = $this->desk->available();
         $route = $this->desk->mine();
-        $this->show('home', 'Pedidos', 'pedidos', ['tab' => $tab, 'countNew' => count($new), 'countRoute' => count($route),
+        $this->show('home', 'Pedidos', 'pedidos', ['tab' => $tab, 'stamp' => self::fingerprint($new, $route), 'countNew' => count($new), 'countRoute' => count($route),
             'orders' => match ($tab) { 'rota' => $route, 'concluidas' => $this->desk->mine(true), default => $new }]);
     }
 
@@ -58,7 +58,12 @@ final class Entregador extends Base
             json_response(['error' => 'login'], 401);
             return;
         }
-        json_response(['stamp' => md5(implode(',', array_map(static fn(object $o): string => $o->uuid . $o->status, [...$desk->available(), ...$desk->mine()])))]);
+        json_response(['stamp' => self::fingerprint($desk->available(), $desk->mine())]);
+    }
+
+    private static function fingerprint(array $new, array $route): string
+    {
+        return md5(implode(',', array_map(static fn(object $o): string => $o->uuid . $o->status, [...$new, ...$route])));
     }
 
     public function map(array $data): void
@@ -108,13 +113,13 @@ final class Entregador extends Base
                     redirect('/');
                     return;
                 default:
-                    $to = $this->desk->advance($id);
-                    $this->say('success', $to === 'completed' ? 'Entrega concluída. Bom trabalho!' : 'Pedido retirado. Boa rota!');
-                    redirect($to === 'completed' ? '/?aba=concluidas' : '/?aba=rota');
+                    $this->desk->advance($id, (string)($data['code'] ?? ''), (string)($data['payment_method'] ?? '') ?: null);
+                    $this->say('success', 'Entrega concluída. Bom trabalho!');
+                    redirect('/?aba=concluidas');
             }
         } catch (OrderError $e) {
             $this->say('warning', $e->getMessage());
-            redirect('/');
+            redirect(($data['do'] ?? '') === 'advance' ? '/?aba=rota' : '/');
         }
     }
 }

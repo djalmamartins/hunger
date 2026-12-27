@@ -102,6 +102,7 @@ switch (Surface::current()) {
         $route->get('/pedidos/{id}/imprimir', 'Painel:printOrder');
         $route->post('/pedidos/{id}/mover', 'Painel:moveOrder');
         $route->post('/pedidos/{id}/entregador', 'Painel:callCourier');
+        $route->post('/pedidos/{id}/codigo', 'Painel:handoff');
         $route->get('/cardapio', 'Painel:menu');
         $route->post('/cardapio', 'Painel:menuAct');
         $route->get('/cardapio/produto', 'Painel:productForm');

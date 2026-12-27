@@ -27,7 +27,9 @@ abstract class Endpoint
             json_response(['data' => $work(self::input())], $status);
         } catch (ApiError $e) {
             self::fail($e->slug, $e->getMessage(), $e->status);
-        } catch (OrderError | ValidationError $e) {
+        } catch (OrderError $e) {
+            self::fail($e->slug, $e->getMessage(), 422);
+        } catch (ValidationError $e) {
             self::fail('invalid', $e->getMessage(), 422);
         }
     }

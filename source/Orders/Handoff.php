@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Source\Orders;
+
+use PDO;
+
+/**
+ * Passagem do pedido de mão em mão, com código de 4 números.
+ * Retirada: o entregador fala o código dele e a loja confere. Entrega ou retirada pelo cliente: o cliente fala o dele.
+ * Pedido levado pela própria loja não usa código. Quem recebe um código nunca vê o do outro.
+ */
+final class Handoff
+{
+    public const PICKUP = 'pickup';
+    public const CUSTOMER = 'customer';
+    private const TRIES = 5;
+
+    /** Recusa que só aparece depois de gravar a tentativa. */
+    private ?OrderError $error = null;
+
+    public function __construct(private PDO $db)
+    {
+    }
+
+    /** Qual código esta mudança exige; nulo quando nenhum. */
+    public static function required(object $order, string $to): ?string
+    {
+        $courier = $order->type === 'delivery' && $order->courier_id !== null;
+        return match (true) {
+            $to === Status::DELIVERING && $courier => self::PICKUP,
+            $to === Status::COMPLETED && ($courier || $order->type === 'pickup') => self::CUSTOMER,
+            default => null,
+        };
+    }
+
+    /** Próxima passagem de um pedido em aberto, ou nulo. */
+    public static function next(object $order): ?string
+    {
+        return self::required($order, self::target($order));
+    }
+
+    private static function target(object $order): string
+    {
+        return in_array($order->status, [Status::READY, Status::DELIVERING], true) ? Status::next($order->status, $order->type)[0] : $order->status;
+    }
+
+    /** Código que o entregador fala na loja. Só para o entregador da corrida. */
+    public function pickupCode(object $order): ?string
+    {
+        return self::next($order) === self::PICKUP ? $this->codes((int)$order->id)->pickup_code : null;
+    }
+
+    /** Código que o cliente fala ao receber. Só para quem comprou. */
+    public function customerCode(object $order): ?string
+    {
+        return self::next($order) === self::CUSTOMER ? $this->codes((int)$order->id)->customer_code : null;
+    }
+
+    /** Confere o código e passa o pedido adiante. Erro conta uma tentativa mesmo que nada mais seja gravado. */
+    public function confirm(object $order, string $code, int $userId, ?string $received = null): string
+    {
+        return $this->locked($order, function (object $current, string $kind, string $to) use ($code, $userId, $received): string {
+            $codes = $this->codes((int)$current->id, true);
+            $tries = (int)$codes->{$kind . '_tries'};
+            if ($tries < self::TRIES && !hash_equals($codes->{$kind . '_code'}, digits($code))) {
+                $this->db->prepare("UPDATE order_codes SET {$kind}_tries = {$kind}_tries + 1 WHERE order_id = :o")->execute(['o' => $current->id]);
+                $left = self::TRIES - ++$tries;
+                if ($left > 0) {
+                    return $this->refuse('Código incorreto. ' . ($left === 1 ? 'Resta 1 tentativa.' : "Restam {$left} tentativas."), 'wrong_code');
+                }
+            }
+            if ($tries >= self::TRIES) {
+                return $this->refuse('Código bloqueado depois de ' . self::TRIES . ' erros. A loja ou a equipe Hunger pode liberar sem código, contando o motivo.', 'code_locked');
+            }
+            $this->pass($current, $to, $userId, 'Com código', $received);
+            return $to;
+        });
+    }
+
+    /** Saída para quando a pessoa não tem o código. Quem liberou e o motivo ficam no histórico do pedido. */
+    public function withoutCode(object $order, string $reason, int $userId, ?string $received = null): string
+    {
+        $reason = mb_substr(trim($reason), 0, 200);
+        if ($reason === '') {
+            throw new OrderError('Conte por que o pedido foi liberado sem o código.');
+        }
+        return $this->locked($order, function (object $current, string $kind, string $to) use ($reason, $userId, $received): string {
+            $this->pass($current, $to, $userId, 'Sem código: ' . $reason, $received);
+            return $to;
+        });
+    }
+
+    /** A corrida voltou para a lista: o código do entregador anterior deixa de valer. */
+    public function renewPickup(int $orderId): void
+    {
+        $this->db->prepare('UPDATE order_codes SET pickup_code = :c, pickup_tries = 0 WHERE order_id = :o')->execute(['c' => self::random(), 'o' => $orderId]);
+    }
+
+    /** @param callable(object,string,string):string $work */
+    private function locked(object $order, callable $work): string
+    {
+        $this->error = null;
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare('SELECT * FROM orders WHERE id = :id FOR UPDATE');
+            $stmt->execute(['id' => $order->id]);
+            $current = $stmt->fetch();
+            $to = $current ? self::target($current) : '';
+            $kind = $current ? self::required($current, $to) : null;
+            if ($kind === null || $current->status !== $order->status || $current->courier_id !== $order->courier_id) {
+                throw new OrderError('Este pedido acabou de ser alterado por outra pessoa. Atualize a tela.');
+            }
+            $result = $work($current, $kind, $to);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+        return $this->error === null ? $result : throw $this->error;
+    }
+
+    private function refuse(string $message, string $slug): string
+    {
+        $this->error = new OrderError($message, $slug);
+        return '';
+    }
+
+    private function pass(object $order, string $to, int $userId, string $note, ?string $received): void
+    {
+        Orders::transition($this->db, $order, $to, $userId, null, $note);
+        if ($to === Status::COMPLETED) {
+            $received = $received === null || $received === '' ? $order->payment_method : $received;
+            if (!isset(Status::PAYMENTS[$received])) {
+                throw new OrderError('Escolha como o pagamento foi recebido.');
+            }
+            $this->db->prepare('UPDATE orders SET received_method = :m WHERE id = :id')->execute(['m' => $received, 'id' => $order->id]);
+        }
+    }
+
+    /** Os códigos nascem na primeira vez em que alguém precisa deles. */
+    private function codes(int $orderId, bool $lock = false): object
+    {
+        $stmt = $this->db->prepare('SELECT * FROM order_codes WHERE order_id = :o' . ($lock ? ' FOR UPDATE' : ''));
+        $stmt->execute(['o' => $orderId]);
+        if ($row = $stmt->fetch()) {
+            return $row;
+        }
+        $this->db->prepare('INSERT IGNORE INTO order_codes (order_id, pickup_code, customer_code) VALUES (:o, :p, :c)')->execute(['o' => $orderId, 'p' => self::random(), 'c' => self::random()]);
+        $stmt->execute(['o' => $orderId]);
+        return $stmt->fetch();
+    }
+
+    private static function random(): string
+    {
+        return str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+    }
+}

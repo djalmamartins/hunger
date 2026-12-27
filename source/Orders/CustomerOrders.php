@@ -22,7 +22,7 @@ final class CustomerOrders
     {
         $stmt = $this->db->prepare('SELECT o.*, s.name AS store, s.slug AS store_slug, s.logo AS store_logo FROM orders o JOIN stores s ON s.id = o.store_id WHERE o.user_id = :u ORDER BY o.created_at DESC LIMIT 60');
         $stmt->execute(['u' => $this->userId]);
-        return Orders::attachItems($this->db, $stmt->fetchAll());
+        return array_map([$this, 'withCode'], Orders::attachItems($this->db, $stmt->fetchAll()));
     }
 
     public function find(string $uuid): ?object
@@ -32,7 +32,13 @@ final class CustomerOrders
             LEFT JOIN reviews r ON r.order_id = o.id WHERE o.user_id = :u AND o.uuid = :id');
         $stmt->execute(['u' => $this->userId, 'id' => $uuid]);
         $order = $stmt->fetch();
-        return $order ? Orders::attachItems($this->db, [$order])[0] : null;
+        return $order ? $this->withCode(Orders::attachItems($this->db, [$order])[0]) : null;
+    }
+
+    private function withCode(object $order): object
+    {
+        $order->delivery_code = (new Handoff($this->db))->customerCode($order);
+        return $order;
     }
 
     public function review(string $uuid, int $rating, string $comment): void

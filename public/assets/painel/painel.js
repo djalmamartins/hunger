@@ -22,7 +22,7 @@
     sessionStorage.setItem('hunger.new', now);
     if (now > before) try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g).connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(.15, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .6); o.start(); o.stop(a.currentTime + .6); } catch { }
     setInterval(async () => {
-      if (ask?.open || document.activeElement?.matches('input[type=search]')) return;
+      if (ask?.open || document.activeElement?.matches('input:not([type=radio]),select')) return;
       const r = await fetch('/pedidos/situacao').catch(() => null); if (!r) return;
       if (r.status === 401) { location.href = '/entrar'; return; }
       if (r.ok && (await r.json()).stamp !== board.dataset.board) location.reload();
