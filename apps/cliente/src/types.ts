@@ -1,3 +1,5 @@
+import type { Point } from '@hunger/shared';
+
 export type StoreSummary = {
   slug: string; name: string; kind: string; cuisine: string | null; cuisine_slug: string | null; featured: boolean; promos: number; open: boolean;
   rating: number | null; reviews: number; cover: string | null; fee_from: number | null; free_over: number | null; eta: [number, number] | null; price_level: number;
@@ -16,7 +18,12 @@ export type Store = StoreSummary & {
   payments: { key: string; label: string }[];
 };
 export type Cuisine = { slug: string; name: string; image: string | null };
-export type Address = { id: number; label: string; street: string; number: string; complement: string | null; district: string; city: string; state: string; zipcode: string | null };
+export type Address = { id: number; label: string; street: string; number: string; complement: string | null; district: string; city: string; state: string; zipcode: string | null; point: Point | null };
+/** Só existe com o pedido a caminho. `courier` é nulo enquanto o entregador não compartilha. */
+export type Tracking = { courier: (Point & { accuracy: number | null; at: string }) | null; destination: Point | null; near_meters: number };
+export type City = { city: string; state: string };
+/** Rua e bairro vêm vazios quando o CEP é da cidade inteira. `served`: o Hunger atende a cidade. */
+export type Zipcode = City & { street: string; district: string; served: boolean };
 export type Quote = { subtotal: number; fee: number; discount: number; total: number; eta: [number, number] };
 export type Status = 'new' | 'confirmed' | 'preparing' | 'ready' | 'delivering' | 'completed' | 'cancelled';
 export type Order = {
@@ -24,5 +31,5 @@ export type Order = {
   store: { slug: string; name: string; logo: string | null; phone: string | null };
   items: { name: string; options: string | null; quantity: number; total: number; image: string | null }[];
   subtotal: number; fee: number; discount: number; total: number; payment: string; change_for: number | null; notes: string | null; cancel_reason: string | null;
-  eta: [string, string]; address: Omit<Address, 'id' | 'label' | 'zipcode'> | null; courier: string | null; rating: number | null; can_cancel: boolean; can_review: boolean;
+  eta: [string, string]; address: Omit<Address, 'id' | 'label' | 'zipcode' | 'point'> | null; tracking: Tracking | null; delivery_code: string | null; courier: string | null; rating: number | null; can_cancel: boolean; can_review: boolean;
 };

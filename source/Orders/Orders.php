@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Source\Orders;
 
 use PDO;
+use Source\Delivery\Dispatch;
+use Source\Delivery\Tracking;
+use Source\Support\Audit;
 use Source\Tenancy\TenantRepository;
 
 /** Pedidos da loja em uso no painel. Toda consulta leva tenant_id e store_id da sessão. */
@@ -27,7 +30,12 @@ final class Orders extends TenantRepository
         }
         $stmt = $this->db()->prepare($sql . ' ORDER BY o.created_at');
         $stmt->execute($bind);
-        return $this->withItems($stmt->fetchAll());
+        $orders = $this->withItems($stmt->fetchAll());
+        $calls = (new Dispatch($this->db()))->states($orders);
+        foreach ($orders as $o) {
+            $o->call = $calls[(int)$o->id] ?? null;
+        }
+        return $orders;
     }
 
     /** @return list<object> */
@@ -80,19 +88,36 @@ final class Orders extends TenantRepository
         return $out;
     }
 
-    /** Muda quando qualquer pedido da loja muda: o painel só recarrega quando este valor é outro. */
+    /** Muda quando qualquer pedido da loja muda ou quando a corrida passa para outro entregador: o painel só recarrega quando este valor é outro. */
     public function stamp(): string
     {
         [$scope, $bind] = $this->storeScope();
         $stmt = $this->db()->prepare("SELECT CONCAT(COUNT(*), '-', COALESCE(MAX(updated_at), '')) FROM orders WHERE {$scope}");
         $stmt->execute($bind);
-        return md5((string)$stmt->fetchColumn());
+        $changed = (string)$stmt->fetchColumn();
+        $stmt = $this->db()->prepare("SELECT id, store_id, status, courier_id, courier_called_at FROM orders WHERE {$scope} AND status = 'ready' AND courier_id IS NULL AND courier_called_at IS NOT NULL ORDER BY id");
+        $stmt->execute($bind);
+        $calls = array_map(static fn(array $c): string => $c['state'] . $c['courier_id'], (new Dispatch($this->db()))->states($stmt->fetchAll()));
+        return md5($changed . json_encode($calls));
     }
 
     public function move(string $uuid, string $to, int $userId, ?string $reason = null): void
     {
         $order = $this->find($uuid) ?? throw new OrderError('Pedido não encontrado.');
         self::transition($this->db(), $order, $to, $userId, $reason);
+    }
+
+    /** Confere o código falado na loja (ou libera sem ele, com motivo) e passa o pedido adiante. */
+    public function handoff(string $uuid, int $userId, string $code, string $reason = '', ?string $received = null): string
+    {
+        $order = $this->find($uuid) ?? throw new OrderError('Pedido não encontrado.');
+        $handoff = new Handoff($this->db());
+        if (trim($reason) === '') {
+            return $handoff->confirm($order, $code, $userId, $received);
+        }
+        $to = $handoff->withoutCode($order, $reason, $userId, $received);
+        Audit::record('update', 'orders', (int)$order->id, ['status' => $order->status], ['status' => $to, 'sem_codigo' => $reason]);
+        return $to;
     }
 
     /** Chama um entregador do Hunger para um pedido pronto. */
@@ -107,11 +132,17 @@ final class Orders extends TenantRepository
         }
     }
 
-    /** Troca de situação com trava: se outra pessoa mudou o pedido antes, nada é gravado. */
-    public static function transition(PDO $db, object $order, string $to, ?int $userId, ?string $reason = null): void
+    /**
+     * Troca de situação com trava: se outra pessoa mudou o pedido antes, nada é gravado.
+     * Passagem que exige código só entra por Handoff, que manda em $proof como ela foi liberada.
+     */
+    public static function transition(PDO $db, object $order, string $to, ?int $userId, ?string $reason = null, ?string $proof = null): void
     {
         if (!Status::allows($order->status, $to, $order->type)) {
             throw new OrderError('O pedido #' . $order->number . ' está como "' . (Status::LABELS[$order->status] ?? $order->status) . '" e não pode ir para "' . (Status::LABELS[$to] ?? $to) . '".');
+        }
+        if ($proof === null && ($kind = Handoff::required($order, $to)) !== null) {
+            throw new OrderError($kind === Handoff::PICKUP ? 'Peça o código ao entregador para liberar o pedido.' : 'Este pedido só é concluído com o código do cliente.', 'code_required');
         }
         $extra = $to === Status::COMPLETED ? ", payment_status = 'paid'" : '';
         $bind = ['id' => $order->id, 'to' => $to, 'from' => $order->status];
@@ -129,7 +160,13 @@ final class Orders extends TenantRepository
             throw new OrderError('Este pedido acabou de ser alterado por outra pessoa. Atualize a tela.');
         }
         $db->prepare('INSERT INTO order_events (order_id, status, note, user_id) VALUES (:o, :s, :n, :u)')
-            ->execute(['o' => $order->id, 's' => $to, 'n' => $bind['reason'] ?? null, 'u' => $userId]);
+            ->execute(['o' => $order->id, 's' => $to, 'n' => $bind['reason'] ?? $proof, 'u' => $userId]);
+        if ($order->status === Status::DELIVERING && $order->courier_id !== null) {
+            (new Tracking($db))->forget((int)$order->courier_id);
+        }
+        if (Status::next($to, $order->type) === []) {
+            $db->prepare('DELETE FROM order_codes WHERE order_id = :o')->execute(['o' => $order->id]);
+        }
         if ($own) {
             $db->commit();
         }

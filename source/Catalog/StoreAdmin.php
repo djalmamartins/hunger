@@ -7,6 +7,7 @@ namespace Source\Catalog;
 use Source\Orders\Checkout;
 use Source\Platform\Modules;
 use Source\Support\Audit;
+use Source\Support\MapPoint;
 use Source\Support\ValidationError;
 use Source\Tenancy\TenantContext;
 use Source\Tenancy\TenantRepository;
@@ -338,18 +339,15 @@ final class StoreAdmin extends TenantRepository
         if ($prep < 5 || $prep > 240) {
             throw new ValidationError('O tempo de preparo precisa ficar entre 5 e 240 minutos.');
         }
-        $row = ['name' => self::text($d, 'name', 160, 'Informe o nome da loja.'), 'description' => self::text($d, 'description', 255), 'phone' => substr(digits($d['phone'] ?? ''), 0, 11) ?: null,
+        $before = $this->store();
+        $row = Cities::ofStore($d, $before) + (isset($d['point']) ? MapPoint::parse((string)$d['point']) : []) + ['name' => self::text($d, 'name', 160, 'Informe o nome da loja.'), 'description' => self::text($d, 'description', 255), 'phone' => substr(digits($d['phone'] ?? ''), 0, 11) ?: null,
             'cuisine_id' => $cuisine > 0 ? $cuisine : null, 'prep_minutes' => $prep, 'min_order' => self::price($d, 'min_order', 'Confira o pedido mínimo.', true) ?? '0.00',
             'accepts_pickup' => empty($d['accepts_pickup']) ? 0 : 1, 'street' => self::text($d, 'street', 160), 'number' => self::text($d, 'number', 20),
-            'district' => self::text($d, 'district', 80), 'city' => self::text($d, 'city', 80, 'Informe a cidade.'), 'state' => strtoupper((string)self::text($d, 'state', 2, 'Informe o estado.'))];
+            'district' => self::text($d, 'district', 80)];
         if (!$row['accepts_pickup'] && !(new Modules())->enabled('entrega', TenantContext::requireTenant())) {
             throw new ValidationError('Esta loja está sem o módulo Entrega. Mantenha a retirada ligada para continuar recebendo pedidos.');
         }
-        $row['zipcode'] = strlen(digits($d['zipcode'] ?? '')) === 8 ? digits($d['zipcode']) : null;
         $row['price_level'] = max(1, min(4, (int)($d['price_level'] ?? 2)));
-        if (preg_match('/^[A-Z]{2}$/', $row['state']) !== 1) {
-            throw new ValidationError('Informe o estado com duas letras, por exemplo MG.');
-        }
         if ($platform) {
             $row['kind'] = ($d['kind'] ?? '') === 'market' ? 'market' : 'restaurant';
         }
@@ -359,10 +357,9 @@ final class StoreAdmin extends TenantRepository
                 $row[$field] = $image;
             }
         }
-        $before = (array)$this->store();
         $stmt = $this->db()->prepare('UPDATE stores SET ' . implode(', ', array_map(static fn(string $k): string => "{$k} = :{$k}", array_keys($row))) . ' WHERE id = :id AND tenant_id = :t');
         $stmt->execute($row + ['id' => TenantContext::requireStore(), 't' => TenantContext::requireTenant()]);
-        Audit::record('update', 'stores', TenantContext::storeId(), array_intersect_key($before, $row), $row);
+        Audit::record('update', 'stores', TenantContext::storeId(), array_intersect_key((array)$before, $row), $row);
     }
 
     public function setPaused(bool $paused): void

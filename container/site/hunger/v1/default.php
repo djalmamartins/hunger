@@ -56,6 +56,6 @@ $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders'
     <p class="cart-store" data-cart-store></p><div class="cart-items" data-cart-items></div>
     <footer><p><span>Subtotal</span><b data-cart-subtotal></b></p><a class="btn btn-yellow btn-block" href="<?= url('/finalizar') ?>" data-cart-go>Continuar <?= Icon::svg('arrow', 18) ?></a></footer>
 </div></dialog>
-<script src="<?= asset('site/site.js') ?>" defer></script>
+<script src="<?= asset('shared/cep.js') ?>" defer></script><script src="<?= asset('site/site.js') ?>" defer></script>
 </body>
 </html>

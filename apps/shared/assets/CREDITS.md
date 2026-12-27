@@ -5,3 +5,8 @@
 - Notas das letras: criadas para o Hunger.
 
 `opening.json` é gerado por `node scripts/opening.mjs`; não edite à mão.
+
+# Som de corrida nova (`entregador/assets/sounds/ride.wav`)
+
+- Sino: criado para o Hunger por `node scripts/ride-sound.mjs`.
+- Voz (`scripts/voz-hunger.wav`): sintética, Kokoro v1.0, licença Apache 2.0, a mesma da abertura.

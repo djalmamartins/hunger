@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Tests\integration;
 
 use PHPUnit\Framework\TestCase;
+use Source\Catalog\Cities;
 use Source\Catalog\StoreAdmin;
 use Source\Catalog\Stores;
 use Source\Core\Connect;
 use Source\Models\User;
 use Source\Platform\Onboarding;
 use Source\Services\AccessLinks;
+use Source\Support\MapPoint;
 use Source\Support\ValidationError;
+use Source\Support\Zipcode;
 use Source\Tenancy\TenantContext;
 
 /** Restaurante novo de ponta a ponta: cadastro, link de acesso, o que falta, publicação e saída do ar. */
@@ -21,11 +24,17 @@ final class OnboardingTest extends TestCase
     {
         $_SESSION = [];
         TenantContext::reset();
+        Zipcode::$fetch = static fn(string $url): ?array => str_contains($url, '36400000') ? [200, '{"localidade":"Lafaiete","city":"Lafaiete","uf":"MG","state":"MG"}'] : [404, '{"erro":"true"}'];
+    }
+
+    protected function tearDown(): void
+    {
+        Zipcode::$fetch = null;
     }
 
     private function input(string $n): array
     {
-        return ['name' => 'Cantina ' . $n, 'city' => 'Lafaiete', 'state' => 'mg', 'phone' => '3132211000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'cuisine_id' => 1, 'plan_id' => 1,
+        return ['name' => 'Cantina ' . $n, 'city' => 'Lafaiete', 'state' => 'mg', 'zipcode' => '36400-000', 'phone' => '3132211000', 'street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'cuisine_id' => 1, 'plan_id' => 1,
             'owner_name' => 'Rita Teste', 'owner_email' => "rita{$n}@teste.lab", 'owner_phone' => '31999990000'];
     }
 
@@ -60,6 +69,7 @@ final class OnboardingTest extends TestCase
         self::assertSame((int)$store->id, TenantContext::storeId());
         $admin = new StoreAdmin();
         $admin->saveHours(['on' => [1 => 1], 'opens' => [1 => '18:00'], 'closes' => [1 => '23:00']]);
+        $admin->saveArea(['district' => 'Centro', 'fee' => '6,00', 'eta_min' => 30, 'eta_max' => 40]);
         $admin->addCategory(['name' => 'Massas']);
         $admin->saveProduct(null, ['name' => 'Lasanha', 'price' => '39,90', 'category_id' => $admin->menu()[0]->id, 'available' => 1], null);
         $on->publish($this->row($made['store']));
@@ -94,5 +104,44 @@ final class OnboardingTest extends TestCase
         $uuid = (string)Connect::getInstance()->query('SELECT uuid FROM stores WHERE id = 1')->fetchColumn();
         self::assertFalse(TenantContext::bootForPlatform(User::findById(2), $uuid));
         self::assertNull(TenantContext::storeId());
+    }
+
+    public function testMapPointAcceptsCoordinatesAndGoogleLinks(): void
+    {
+        $here = ['lat' => -20.660123, 'lng' => -43.786];
+        foreach (['-20.660123, -43.786', 'https://www.google.com/maps/place/Loja/@-20.1,-43.1,17z/data=!3d-20.660123!4d-43.786', 'https://www.google.com/maps?q=-20.660123,-43.786', 'https://www.google.com/maps/search/?api=1&query=-20.660123%2C-43.786', 'https://www.google.com/maps/@-20.660123,-43.786,17z'] as $text) {
+            self::assertSame($here, MapPoint::parse($text), $text);
+        }
+        self::assertSame(['lat' => null, 'lng' => null], MapPoint::parse(' '));
+        foreach (['https://maps.app.goo.gl/abc', 'Rua A, 10', '-200.5, 10.2'] as $text) {
+            try {
+                MapPoint::parse($text);
+                $accepted = true;
+            } catch (ValidationError) {
+                $accepted = false;
+            }
+            self::assertFalse($accepted, $text);
+        }
+        $store = $this->row((new Onboarding())->create(['point' => '-20.660123, -43.786'] + $this->input('mapa'))['store']);
+        self::assertSame('-20.660123, -43.786', MapPoint::text($store));
+    }
+
+    public function testStoreCityComesFromTheZipcode(): void
+    {
+        $made = (new Onboarding())->create(['city' => 'lafaiéte de cima', 'state' => 'SP'] + $this->input('cep'));
+        $store = $this->row($made['store']);
+        self::assertSame(['Lafaiete', 'MG', '36400000'], [$store->city, $store->state, $store->zipcode]);
+        // CEP inexistente ou em falta não cadastra; cidade só muda com CEP; sem mudança, nada é consultado.
+        foreach ([['99999-999', null], ['', null], ['123', null], ['', (object)['city' => 'Ouro Preto', 'state' => 'MG', 'zipcode' => null]]] as [$zip, $before]) {
+            try {
+                Cities::ofStore(['zipcode' => $zip, 'city' => 'Lafaiete', 'state' => 'MG'], $before);
+                self::fail("aceitou o CEP '{$zip}'");
+            } catch (ValidationError $e) {
+                self::assertStringContainsString('CEP', $e->getMessage());
+            }
+        }
+        Zipcode::$fetch = static fn(string $url): ?array => null;
+        self::assertSame('Lafaiete', Cities::ofStore(['zipcode' => '', 'city' => 'Lafaiete', 'state' => 'mg'], $store)['city']);
+        self::assertSame('Itabirito', Cities::ofStore(['zipcode' => '35450-000', 'city' => 'Itabirito', 'state' => 'mg'], $store)['city'], 'serviço fora do ar: vale o digitado');
     }
 }

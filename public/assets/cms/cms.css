@@ -25,3 +25,4 @@ fieldset{margin:0;min-width:0;display:grid;gap:14px}legend{float:left;width:100%
 .even{display:flex;gap:26px;align-items:center;flex-wrap:wrap}.even .inline{margin:0;flex:0 1 330px}.even>p{flex:1 1 300px;margin:0}.even small{display:block;margin-top:3px}
 .months{display:flex;gap:3px;margin-top:7px}.months span{flex:1;text-align:center;font-size:12.500px;min-width:0}.months small{display:block;color:#6d707a;font-size:11.500px}
 @media (max-width:900px){.cols.wide{grid-template-columns:minmax(0,1fr)}.cat{grid-template-columns:52px 1fr 84px}.cat .field:nth-of-type(3){grid-column:1/-1}.cat .btn{grid-column:3}.table table{min-width:640px}.end .btn{padding:0 10px}}
+.served h2{margin:0 0 10px}.served p{margin:0}.served p+p{margin-top:9px}

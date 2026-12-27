@@ -51,4 +51,16 @@ final class RulesTest extends TestCase
         self::assertSame(Surface::SITE, Surface::fromHost('www.hunger.lab'));
         self::assertSame(Surface::SITE, Surface::fromHost('localhost:8080'));
     }
+
+    /** Variável fora da lista do Config é ignorada em silêncio. */
+    public function testEveryExampleVariableIsReadFromTheEnvironmentFile(): void
+    {
+        $root = dirname(__DIR__, 2);
+        preg_match_all('/^([A-Z][A-Z0-9_]*)=/m', (string)file_get_contents("{$root}/.env.example"), $names);
+        preg_match('/\$allowedEnvironmentKeys = \[(.*?)\n    \];/s', (string)file_get_contents("{$root}/source/Boot/Config.php"), $list);
+        self::assertNotEmpty($names[1]);
+        foreach ($names[1] as $name) {
+            self::assertStringContainsString("\"{$name}\"", $list[1] ?? '', $name);
+        }
+    }
 }

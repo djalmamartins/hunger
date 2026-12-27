@@ -1,4 +1,5 @@
-import type { Order, Status } from './types';
+import { distance, distanceText, type Point } from '../../shared/src/geo.ts';
+import type { Order, Status, Tracking } from './types';
 
 type Followed = Pick<Order, 'id' | 'number' | 'status' | 'type' | 'store' | 'cancel_reason'>;
 /** Última etapa que a pessoa já viu, por pedido. */
@@ -38,4 +39,15 @@ export function compare(known: Known, orders: Followed[]): { known: Known; alert
     if (seen !== undefined) alerts.push(alertFor(order));
   }
   return { known: next, alerts };
+}
+
+/** GPS com margem de erro maior que esta não serve para dizer que o entregador chegou perto. */
+const MAX_ERROR = 200;
+
+/** Aviso de que o entregador está chegando, ou nulo enquanto ele está longe ou a posição não é confiável. */
+export function nearAlert(order: { id: string; status: Status }, tracking: Tracking, home: Point): Alert | null {
+  const { courier, near_meters } = tracking;
+  if (order.status !== 'delivering' || !courier || (courier.accuracy ?? 0) > MAX_ERROR) return null;
+  const meters = distance(courier, home);
+  return meters > near_meters ? null : { order: order.id, status: 'delivering', kind: 'step', title: 'O entregador está perto!', text: `A cerca de ${distanceText(meters)} de você.` };
 }
