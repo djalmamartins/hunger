@@ -4,6 +4,7 @@ import { Linking, View } from 'react-native';
 
 import { useCourier } from './courier';
 import { useDesk } from './desk';
+import { SharingCard } from './sharing';
 import type { Ride } from './types';
 
 /** Endereço do próximo ponto: a loja antes da retirada, o cliente depois. */
@@ -12,9 +13,12 @@ export function destination(ride: Ride): string {
   return [...place, ride.store.city, ride.store.state].filter(Boolean).join(', ');
 }
 
+/** Ponto que o cliente marcou no mapa, quando a corrida já está indo para ele. */
+const marked = (ride: Ride): string | null => (ride.status === 'delivering' && ride.customer.point ? `${ride.customer.point.lat},${ride.customer.point.lng}` : null);
+
 /** De bicicleta, o modo fica por conta do Google Maps: nem toda cidade tem rota de bicicleta. */
-export const openGoogleMaps = (ride: Ride, vehicle?: string) => Linking.openURL(`https://www.google.com/maps/dir/?api=1${vehicle === 'bicicleta' ? '' : '&travelmode=driving'}&destination=${encodeURIComponent(destination(ride))}`);
-export const openWaze = (ride: Ride) => Linking.openURL(`https://waze.com/ul?navigate=yes&q=${encodeURIComponent(destination(ride))}`);
+export const openGoogleMaps = (ride: Ride, vehicle?: string) => Linking.openURL(`https://www.google.com/maps/dir/?api=1${vehicle === 'bicicleta' ? '' : '&travelmode=driving'}&destination=${encodeURIComponent(marked(ride) ?? destination(ride))}`);
+export const openWaze = (ride: Ride) => Linking.openURL(`https://waze.com/ul?navigate=yes&${marked(ride) ? `ll=${marked(ride)}` : `q=${encodeURIComponent(destination(ride))}`}`);
 
 export function Route({ ride }: { ride: Ride }) {
   const theme = useTheme();
@@ -83,6 +87,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
         </View>
       </View>
       <Route ride={ride} />
+      {isNew ? null : <SharingCard delivering={ride.status === 'delivering'} />}
       {ride.charge ? (
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: theme.muted, borderRadius: 12, padding: 12 }}>
           <Icon name="wallet" size={20} color={brand.yellow} />

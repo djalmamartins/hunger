@@ -5,6 +5,7 @@ import { Linking, Pressable, View } from 'react-native';
 
 import { useOrderAlerts } from '@/order-alerts';
 import { isOpen, Rating, stepsOf, Totals } from '@/parts';
+import { Tracker } from '@/tracker';
 import type { Order } from '@/types';
 
 export default function OrderScreen() {
@@ -72,6 +73,8 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
         {order.status === 'cancelled' && order.cancel_reason ? <Text soft center>Motivo: {order.cancel_reason}</Text> : null}
       </View>
       <Notice kind="error" text={error} />
+
+      <Tracker order={order} />
 
       {order.status !== 'cancelled' ? (
         <View style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 18, padding: 16 }}>

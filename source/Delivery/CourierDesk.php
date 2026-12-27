@@ -53,7 +53,7 @@ final class CourierDesk
     private function hideCustomer(object $o): object
     {
         $o->customer_name = 'Cliente em ' . $o->district;
-        $o->customer_phone = $o->street = $o->address_number = $o->complement = $o->notes = $o->zipcode = null;
+        $o->customer_phone = $o->street = $o->address_number = $o->complement = $o->notes = $o->zipcode = $o->lat = $o->lng = null;
         return $o;
     }
 

@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { alertFor, compare } from '../../cliente/src/order-alerts-rules.ts';
+import { alertFor, compare, nearAlert } from '../../cliente/src/order-alerts-rules.ts';
 import type { Status } from '../../cliente/src/types.ts';
+import { distanceText } from '../src/geo.ts';
 
 const order = (status: Status, type: 'delivery' | 'pickup' = 'delivery', id = 'a') => ({ id, number: 1, status, type, store: { slug: 's', name: 'Burger', logo: null, phone: null }, cancel_reason: null });
 
@@ -45,4 +46,19 @@ test('os sons são os que o gerador produz', () => {
   execFileSync(process.execPath, [fileURLToPath(new URL('../../scripts/sounds.mjs', import.meta.url)), out]);
   assert.deepEqual(readdirSync(saved), readdirSync(out));
   for (const file of readdirSync(saved)) assert.ok(readFileSync(join(saved, file)).equals(readFileSync(join(out, file))), file);
+});
+
+test('avisa que o entregador está perto só a partir da distância combinada e com GPS confiável', () => {
+  const home = { lat: -20.66, lng: -43.786 };
+  const at = (meters: number, accuracy: number | null = 10) => ({ courier: { lat: home.lat + meters / 111_195, lng: home.lng, accuracy, at: '' }, destination: home, near_meters: 500 });
+  const going = { id: 'a', status: 'delivering' as const };
+  assert.equal(nearAlert(going, at(800), home), null);
+  assert.equal(nearAlert(going, at(450), home)?.text, 'A cerca de 450 m de você.');
+  assert.equal(nearAlert(going, at(450, 900), home), null);
+  assert.equal(nearAlert({ id: 'a', status: 'completed' }, at(10), home), null);
+  assert.equal(nearAlert(going, { ...at(10), courier: null }, home), null);
+});
+
+test('distância em texto', () => {
+  assert.deepEqual([12, 430, 974, 980, 1240].map(distanceText), ['50 m', '450 m', '950 m', '1,0 km', '1,2 km']);
 });

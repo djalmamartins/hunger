@@ -7,6 +7,7 @@ namespace Source\Orders;
 use PDO;
 use Source\Catalog\Stores;
 use Source\Core\Connect;
+use Source\Delivery\Tracking;
 use Source\Platform\Modules;
 
 /**
@@ -178,6 +179,7 @@ final class Checkout
             $number = (int)$this->db->lastInsertId();
             $uuid = (string)$this->db->query('SELECT UUID()')->fetchColumn();
             $delivery = $type === 'delivery';
+            $point = $delivery ? Tracking::point($input['lat'] ?? null, $input['lng'] ?? null) : null;
             $row = [
                 'uuid' => $uuid, 'tenant_id' => $store->tenant_id, 'store_id' => $store->id, 'number' => $number, 'request_key' => $key, 'user_id' => $userId,
                 'type' => $type, 'channel' => $channel, 'customer_name' => $name, 'customer_phone' => $phone !== '' ? $phone : null,
@@ -185,6 +187,7 @@ final class Checkout
                 'complement' => $delivery ? $text('complement', 80) : null, 'district' => $delivery ? $text('district', 80) : null,
                 'city' => $delivery ? $store->city : null, 'state' => $delivery ? $store->state : null,
                 'zipcode' => $delivery && strlen(digits($input['zipcode'] ?? '')) === 8 ? digits($input['zipcode']) : null,
+                'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null,
                 'subtotal' => decimal($q['subtotal']), 'delivery_fee' => decimal($q['fee']), 'courier_fee' => decimal($q['courier_fee']),
                 'discount' => decimal($q['discount']), 'total' => decimal($q['total']), 'coupon_id' => $q['coupon_id'],
                 'payment_method' => $payment, 'change_for' => $change !== null ? decimal($change) : null, 'notes' => $text('notes', 255),
