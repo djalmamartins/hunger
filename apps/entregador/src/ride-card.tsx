@@ -47,7 +47,7 @@ export function Route({ ride }: { ride: Ride }) {
 export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: string) => void }) {
   const theme = useTheme();
   const confirm = useConfirm();
-  const { reload } = useDesk();
+  const { reload, hush } = useDesk();
   const { profile } = useCourier();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +58,8 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
       const ok = await confirm({ title: 'Entregou o pedido?', text: ride.charge ? `Confirme também o recebimento de ${money(ride.charge.total)} (${ride.charge.payment.toLowerCase()}).` : undefined, confirm: 'Sim, entreguei', cancel: 'Ainda não' });
       if (!ok) return;
     }
+    // Já está respondendo: o sino não precisa continuar.
+    hush();
     setBusy(action);
     setError(null);
     try {
