@@ -9,7 +9,9 @@ import animation from '../assets/opening.json';
 import { brand } from './theme';
 
 /** Espera pelo som antes de começar sem ele. */
-const SOUND_WAIT = 400;
+const SOUND_WAIT = 1000;
+/** Som que chega até este ponto da animação entra já no lugar certo, a tempo da voz. */
+const LAST_ENTRY = 1100;
 /** Se o aparelho não avisar que a animação acabou, a abertura sai mesmo assim. */
 const GIVE_UP = 4000;
 
@@ -47,14 +49,16 @@ export function Opening({ ready }: { ready: boolean }) {
 
 function Bite({ onEnd }: { onEnd: () => void }) {
   const view = useRef<LottieView>(null);
-  const started = useRef(false);
+  const startedAt = useRef<number | null>(null);
+  const sounded = useRef(false);
   const [laidOut, setLaidOut] = useState(false);
   const [waited, setWaited] = useState(false);
-  const player = useAudioPlayer(require('../assets/opening.mp3'));
+  // Baixa antes de tocar: pela rede do Expo Go, o som podia chegar depois do início da animação.
+  const player = useAudioPlayer(require('../assets/opening.mp3'), { downloadFirst: true });
   const { isLoaded } = useAudioPlayerStatus(player);
 
   useEffect(() => {
-    // Respeita o modo silencioso do iPhone e não interrompe a música de quem está ouvindo.
+    // Respeita o modo silencioso do aparelho e não interrompe a música de quem está ouvindo.
     setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
     const wait = setTimeout(() => setWaited(true), SOUND_WAIT);
     const giveUp = setTimeout(onEnd, GIVE_UP);
@@ -66,11 +70,17 @@ function Bite({ onEnd }: { onEnd: () => void }) {
   }, []);
 
   useEffect(() => {
-    if (!laidOut || started.current || !(isLoaded || waited)) return;
-    started.current = true;
-    SplashScreen.hideAsync().catch(() => {});
-    view.current?.play();
-    if (isLoaded) player.play();
+    if (!laidOut || !(isLoaded || waited)) return;
+    if (startedAt.current === null) {
+      startedAt.current = Date.now();
+      SplashScreen.hideAsync().catch(() => {});
+      view.current?.play();
+    }
+    if (!isLoaded || sounded.current) return;
+    sounded.current = true;
+    const late = Date.now() - startedAt.current;
+    if (late < 50) player.play();
+    else if (late < LAST_ENTRY) player.seekTo(late / 1000).then(() => player.play()).catch(() => {});
   }, [laidOut, isLoaded, waited, player]);
 
   return (
@@ -80,7 +90,7 @@ function Bite({ onEnd }: { onEnd: () => void }) {
       loop={false}
       style={styles.animation}
       onLayout={() => setLaidOut(true)}
-      onAnimationFinish={() => started.current && onEnd()}
+      onAnimationFinish={() => startedAt.current !== null && onEnd()}
       onAnimationFailure={onEnd}
     />
   );
