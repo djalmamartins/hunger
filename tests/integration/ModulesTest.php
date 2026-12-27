@@ -124,16 +124,18 @@ final class ModulesTest extends TestCase
         $order = "INSERT INTO orders (uuid, tenant_id, store_id, number, type, channel, customer_name, subtotal, delivery_fee, courier_fee, discount, total, payment_method, status, eta_min, eta_max) VALUES (UUID(), 1, 1, %d, 'delivery', 'site', 'Cliente', 100.00, 8.00, 8.00, 20.00, 88.00, 'pix', '%s', 30, 40)";
         $this->db->exec(sprintf($order, 9001, 'completed'));
         $this->db->exec(sprintf($order, 9002, 'cancelled'));
+        $this->db->exec(str_replace("'delivery', 'site'", "'counter', 'painel'", sprintf($order, 9003, 'completed')));
         $report = (new Business())->report();
         $now = $report['months'][date('Y-m')];
-        self::assertSame([8000, 1, 1], [$now['sales'] - $before['sales'], $now['orders'] - $before['orders'], $now['cancelled'] - $before['cancelled']], 'cancelado e taxa de entrega não contam');
+        self::assertSame([16000, 2, 1], [$now['sales'] - $before['sales'], $now['orders'] - $before['orders'], $now['cancelled'] - $before['cancelled']], 'cancelado e taxa de entrega não contam');
         $a = $report['companies'][1];
         self::assertSame([5000, 1990], [$a->monthly, $a->extras]);
-        self::assertSame((int)round($a->sales * 0.1), $a->commission);
+        self::assertSame((int)round(($a->sales - 8000) * 0.1), $a->commission, 'balcão não paga comissão');
         $this->db->exec('UPDATE tenants SET commission_percent = 5.00, monthly_price = 0.00 WHERE id = 1');
         $a = (new Business())->report()['companies'][1];
-        self::assertSame([(int)round($a->sales * 0.05), 0], [$a->commission, $a->monthly], 'o combinado com a empresa vale mais que o plano');
+        self::assertSame([(int)round(($a->sales - 8000) * 0.05), 0], [$a->commission, $a->monthly], 'o combinado com a empresa vale mais que o plano');
         $this->db->exec("UPDATE stores SET status = 'inactive' WHERE tenant_id = 1");
+        self::assertSame([null, 0, 250], [Business::breakEven(100000, 0, 0, 0), Business::breakEven(5000, 5000, 0, 0), Business::breakEven(100000, 0, 4000, 10)]);
         self::assertSame(0, (new Business())->companies()[1]->extras, 'sem loja no ar não há mensalidade');
     }
 }

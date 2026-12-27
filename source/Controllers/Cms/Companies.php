@@ -41,7 +41,7 @@ final class Companies extends Desk
             $this->missing('Empresa não encontrada.', '/empresas');
             return;
         }
-        $sales = cents(self::row("SELECT COALESCE(SUM(subtotal - discount), 0) AS v FROM orders WHERE tenant_id = :t AND status = 'completed' AND created_at >= CURDATE() - INTERVAL 30 DAY", ['t' => $t->id])->v);
+        $sales = cents(self::row("SELECT COALESCE(SUM(subtotal - discount), 0) AS v FROM orders WHERE tenant_id = :t AND status = 'completed' AND type <> 'counter' AND created_at >= CURDATE() - INTERVAL 30 DAY", ['t' => $t->id])->v);
         $modules = new Modules();
         $percent = (float)($t->commission_percent ?? $t->plan_commission ?? 0);
         $this->render('company', ['title' => $t->trade_name, 'current' => 'empresas', 'tenant' => $t, 'stores' => self::rows('SELECT * FROM stores WHERE tenant_id = :t ORDER BY name', ['t' => $t->id]),

@@ -28,4 +28,4 @@ A inscrição vem do aplicativo (`CourierSignup`). O CMS confere dados e fotos, 
 
 ## Negócio
 
-`Platform\Business` calcula tudo com pedidos concluídos. Venda = produtos menos desconto, sem a taxa de entrega. O ganho do Hunger é estimativa com as condições de hoje. Mensalidade só conta para empresa com loja no ar.
+`Platform\Business` calcula tudo com pedidos concluídos. Venda = produtos menos desconto, sem a taxa de entrega. Pedido de balcão não paga comissão. O custo fixo informado na tela serve só para prever o empate. O ganho do Hunger é estimativa com as condições de hoje. Mensalidade só conta para empresa com loja no ar.

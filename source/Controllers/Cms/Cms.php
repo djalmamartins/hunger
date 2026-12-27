@@ -132,9 +132,19 @@ final class Cms extends Desk
     {
         if ($this->open()) {
             $b = new Business();
-            $this->render('business', ['title' => 'Negócio', 'current' => 'negocio', 'funnel' => $b->funnel(), 'quiet' => $b->quiet(), 'adoption' => $b->adoption(),
+            $this->render('business', ['title' => 'Negócio', 'current' => 'negocio', 'cost' => $b->fixedCost(), 'funnel' => $b->funnel(), 'quiet' => $b->quiet(), 'adoption' => $b->adoption(),
                 'unpriced' => self::row('SELECT 1 AS x FROM plans WHERE active = 1 AND (commission_percent > 0 OR monthly_price > 0) LIMIT 1') === null] + $b->report());
         }
+    }
+
+    public function saveCost(array $data): void
+    {
+        $this->act($data, '/negocio', function () use ($data): void {
+            $cost = Onboarding::money($data['cost'] ?? '', 'Confira o custo fixo.');
+            $cost === null ? self::run("DELETE FROM site_settings WHERE name = 'business_fixed_cost'")
+                : self::run("INSERT INTO site_settings (name, value) VALUES ('business_fixed_cost', :v) ON DUPLICATE KEY UPDATE value = VALUES(value)", ['v' => cents($cost)]);
+            Audit::record('update', 'site_settings', null, null, ['business_fixed_cost' => $cost]);
+        }, 'Custo fixo salvo.');
     }
 
     public function cuisines(array $data): void

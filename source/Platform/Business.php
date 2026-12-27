@@ -10,6 +10,7 @@ use Source\Core\Connect;
 /**
  * Números do negócio Hunger, só com o que está no banco. Valores em centavos.
  * Venda = produtos menos desconto de pedidos concluídos, sem a taxa de entrega, que é do entregador.
+ * Pedido de balcão entra nas vendas, mas não paga comissão: não veio pelo Hunger.
  * Comissão e mensalidade são estimativas com as condições de hoje: o sistema ainda não cobra.
  */
 final class Business
@@ -65,13 +66,14 @@ final class Business
         foreach ($companies as $c) {
             $c->sales = $c->orders = $c->commission = 0;
         }
-        foreach ($this->rows("SELECT tenant_id, DATE_FORMAT(created_at, '%Y-%m') AS m, SUM(status = 'completed') AS n, SUM(status = 'cancelled') AS x, COALESCE(SUM(IF(status = 'completed', subtotal - discount, 0)), 0) AS v
+        foreach ($this->rows("SELECT tenant_id, DATE_FORMAT(created_at, '%Y-%m') AS m, SUM(status = 'completed') AS n, SUM(status = 'cancelled') AS x, COALESCE(SUM(IF(status = 'completed', subtotal - discount, 0)), 0) AS v,
+            COALESCE(SUM(IF(status = 'completed' AND type <> 'counter', subtotal - discount, 0)), 0) AS base
             FROM orders WHERE created_at >= :from GROUP BY tenant_id, m", ['from' => array_key_first($out) . '-01']) as $r) {
             if (!isset($out[$r->m])) {
                 continue;
             }
             $sales = cents($r->v);
-            $commission = (int)round($sales * (float)$companies[(int)$r->tenant_id]->percent / 100);
+            $commission = (int)round(cents($r->base) * (float)$companies[(int)$r->tenant_id]->percent / 100);
             $out[$r->m]['sales'] += $sales;
             $out[$r->m]['orders'] += (int)$r->n;
             $out[$r->m]['cancelled'] += (int)$r->x;
@@ -82,6 +84,22 @@ final class Business
             }
         }
         return ['months' => $out, 'companies' => $companies];
+    }
+
+    /** Custo fixo por mês informado pela equipe, em centavos. Nulo enquanto ninguém informou. */
+    public function fixedCost(): ?int
+    {
+        $value = $this->rows("SELECT value FROM site_settings WHERE name = 'business_fixed_cost'")[0]->value ?? null;
+        return $value === null ? null : (int)$value;
+    }
+
+    /** Pedidos por mês para o ganho por pedido, somado às mensalidades, pagar o custo fixo. Nulo sem ganho por pedido para dividir. */
+    public static function breakEven(int $cost, int $monthly, int $commission, int $orders): ?int
+    {
+        if ($cost <= $monthly) {
+            return 0;
+        }
+        return $commission > 0 && $orders > 0 ? (int)ceil(($cost - $monthly) * $orders / $commission) : null;
     }
 
     /** Empresas que usam cada módulo. @return array<string,int> */
