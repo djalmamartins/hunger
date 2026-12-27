@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Site;
 
+use Source\Catalog\Cities;
 use Source\Catalog\Stores;
 use Source\Controllers\Base;
 use Source\Core\Connect;
@@ -121,11 +122,23 @@ final class Site extends Base
             return;
         }
         try {
+            self::sameCity($store, $input);
             $q = (new Checkout())->quote($store, (array)($input['items'] ?? []), (string)($input['type'] ?? 'delivery'), (string)($input['district'] ?? ''), (string)($input['coupon'] ?? ''));
             json_response(['subtotal' => $q['subtotal'], 'fee' => $q['fee'], 'discount' => $q['discount'], 'total' => $q['total'], 'eta' => $q['eta_min'] . '–' . $q['eta_max'] . ' min']);
-        } catch (OrderError $e) {
+        } catch (OrderError | ValidationError $e) {
             json_response(['error' => $e->getMessage()], 422);
         }
+    }
+
+    private static function sameCity(object $store, array $in): void
+    {
+        if (($in['type'] ?? '') !== 'delivery') {
+            return;
+        }
+        if (trim((string)($in['city'] ?? '')) === '') {
+            throw new ValidationError('Informe o CEP para calcular a entrega.');
+        }
+        Cities::requireDelivery($store, (string)$in['city'], (string)($in['state'] ?? ''));
     }
 
     public function checkout(array $data): void
@@ -156,12 +169,13 @@ final class Site extends Base
             return;
         }
         try {
+            self::sameCity($store, $data);
             $uuid = (new Checkout())->place($store, ['items' => (array)($cart['items'] ?? [])] + $data, $this->user->id);
             if (!empty($data['save_address']) && ($data['type'] ?? '') === 'delivery') {
-                $this->saveAddress($data + ['city' => $store->city, 'state' => $store->state]);
+                $this->saveAddress($data);
             }
             redirect('/pedido/' . $uuid . '?novo=1');
-        } catch (OrderError $e) {
+        } catch (OrderError | ValidationError $e) {
             $this->checkoutPage($data, $e->getMessage(), 422);
         }
     }
@@ -172,9 +186,10 @@ final class Site extends Base
         if ($cut('street', 160) === '' || $cut('address_number', 20) === '' || $cut('district', 80) === '' || $cut('city', 80) === '' || !preg_match('/^[A-Za-z]{2}$/', $cut('state', 2))) {
             throw new ValidationError('Preencha rua, número, bairro, cidade e estado.');
         }
+        $city = (new Cities())->require($cut('city', 80), $cut('state', 2));
         Connect::getInstance()->prepare('INSERT INTO customer_addresses (user_id, label, street, number, complement, district, city, state, zipcode) VALUES (:u, :l, :s, :n, :c, :d, :ci, :st, :z)')
             ->execute(['u' => $this->user->id, 'l' => $cut('label', 40) ?: 'Casa', 's' => $cut('street', 160), 'n' => $cut('address_number', 20), 'c' => $cut('complement', 80) ?: null,
-                'd' => $cut('district', 80), 'ci' => $cut('city', 80), 'st' => strtoupper($cut('state', 2)), 'z' => strlen(digits($d['zipcode'] ?? '')) === 8 ? digits($d['zipcode']) : null]);
+                'd' => $cut('district', 80), 'ci' => $city->city, 'st' => $city->state, 'z' => strlen(digits($d['zipcode'] ?? '')) === 8 ? digits($d['zipcode']) : null]);
     }
 
     public function orders(array $data): void

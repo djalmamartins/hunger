@@ -117,12 +117,11 @@ final class Customer extends Endpoint
         $this->run(fn(): array => self::addressList($this->user()->id));
     }
 
-    /** Bairro de mesmo nome existe em várias cidades ("Centro"): endereço de outra cidade não vale para a loja. */
     private static function sameCity(object $store, array $in): void
     {
         $city = self::str($in, 'city');
-        if ($city !== '' && self::str($in, 'type') !== 'pickup' && !(Cities::same($city, $store->city) && Cities::same(self::str($in, 'state'), $store->state))) {
-            throw new ValidationError('Esta loja fica em ' . $store->city . ' e não entrega em ' . mb_substr(trim($city), 0, 60) . '.');
+        if ($city !== '' && self::str($in, 'type') !== 'pickup') {
+            Cities::requireDelivery($store, $city, self::str($in, 'state'));
         }
     }
 

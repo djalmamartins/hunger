@@ -78,20 +78,20 @@
     const quote = async () => {
       if (!cart.items.length) return; const mine = ++turn;
       const err = $('[data-quote-error]'), send = $('[data-send]');
-      const r = await fetch('/cotacao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload(), type: f.type.value, district: f.district.value, coupon: f.coupon.value }) });
+      const r = await fetch('/cotacao', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload(), type: f.type.value, district: f.district.value, city: f.city.value, state: f.state.value, coupon: f.coupon.value }) });
       const q = await r.json(); if (mine !== turn) return;
       err.hidden = !q.error; err.textContent = q.error || ''; send.disabled = !!q.error;
       ['subtotal', 'fee', 'discount', 'total'].forEach(k => $(`[data-q=${k}]`).textContent = q.error ? (k === 'subtotal' ? money(subtotal()) : '—') : (k === 'discount' && q[k] ? '-' : '') + money(q[k]));
       $('[data-eta]').textContent = q.eta ? 'Previsão: ' + q.eta : '';
     };
     const later = () => { clearTimeout(timer); timer = setTimeout(quote, 350); };
-    const mode = () => { const d = f.type.value === 'delivery'; $('[data-address]').hidden = !d; ['street', 'address_number', 'district'].forEach(n => f[n].required = d); $('[data-change]').hidden = f.payment_method.value !== 'cash'; };
+    const mode = () => { const d = f.type.value === 'delivery'; $('[data-address]').hidden = !d; ['street', 'address_number', 'district'].forEach(n => f[n].required = d); f.zipcode.required = d && !f.city.value; $('[data-change]').hidden = f.payment_method.value !== 'cash'; };
     const show = () => {
       const empty = !cart.items.length; form.hidden = empty; $('[data-empty]').hidden = !empty;
       $('[data-sum-store]').textContent = cart.store?.name || ''; $('[data-sum-items]').replaceChildren(...cart.items.map(line)); quote();
     };
-    const saved = $('[data-saved]'), fill = () => { if (saved?.value) Object.entries(JSON.parse(saved.value)).forEach(([k, v]) => { if (f[k]) f[k].value = v || ''; }); };
-    if (saved) saved.onchange = () => { fill(); quote(); };
+    const saved = $('[data-saved]'), fill = () => { if (saved?.value) Object.entries(JSON.parse(saved.value)).forEach(([k, v]) => { if (f[k]) f[k].value = v || ''; }); if (saved) f.zipcode.dispatchEvent(new Event('filled')); };
+    if (saved) saved.onchange = () => { if (!saved.value) ['street', 'address_number', 'complement', 'district', 'zipcode', 'city', 'state'].forEach(k => { f[k].value = ''; }); fill(); mode(); quote(); };
     form.onchange = () => { mode(); later(); }; f.district.oninput = later; $('[data-coupon]').onclick = quote;
     form.onsubmit = () => { f.cart.value = JSON.stringify(payload()); f.request_key.value = cart.key; };
     document.addEventListener('cart', show); fill(); mode(); show();

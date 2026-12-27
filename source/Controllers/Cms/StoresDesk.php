@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Cms;
 
+use Source\Catalog\Cities;
 use Source\Catalog\StoreAdmin;
 use Source\Catalog\Stores;
 use Source\Platform\Onboarding;
@@ -46,7 +47,7 @@ final class StoresDesk extends Desk
             (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.store_id = s.id) AS rating
             FROM stores s JOIN tenants t ON t.id = s.tenant_id LEFT JOIN cuisines c ON c.id = s.cuisine_id WHERE {$where} ORDER BY s.status = 'draft' DESC, s.name", $bind);
         $counts = self::db()->query('SELECT status, COUNT(*) FROM stores GROUP BY status')->fetchAll(\PDO::FETCH_KEY_PAIR);
-        $this->render('stores', ['title' => 'Restaurantes', 'current' => 'lojas', 'q' => $q, 'status' => $status, 'kind' => $kind, 'counts' => $counts] + $list);
+        $this->render('stores', ['title' => 'Restaurantes', 'current' => 'lojas', 'q' => $q, 'status' => $status, 'kind' => $kind, 'counts' => $counts, 'cities' => (new Cities())->served()] + $list);
     }
 
     public function create(array $data): void

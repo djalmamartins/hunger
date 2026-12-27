@@ -28,10 +28,13 @@ button{cursor:pointer}
 .btn-sm{min-height:36px;padding:0 14px;border-radius:9px;font-size:13px}
 .btn-block{width:100%}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
+[hidden]{display:none!important}
 .form{display:grid;gap:14px;text-align:left}
-.form label,.field{display:grid;gap:5px;font-size:13px;font-weight:500}
+.form label,.field{display:grid;align-content:start;gap:5px;font-size:13px;font-weight:500}
 .form input:not([type=checkbox]):not([type=radio]),.form select,.form textarea{width:100%;min-height:46px;padding:10px 13px;border:1px solid #d5d6da;border-radius:10px;background:#fff;font-size:16px;font-weight:400;color:var(--ink)}
 .form textarea{min-height:84px;resize:vertical}
+.form input[readonly]:not([type=checkbox]):not([type=radio]){background:var(--gray);color:#5d5f66}
+.cep-note{font-size:12.5px;font-weight:400;color:#5d5f66}.cep-note:empty{display:none}.cep-note.bad{color:#96151a}
 .form input[type=checkbox],.form input[type=radio]{width:19px;height:19px;accent-color:var(--yellow-dark);margin:0;flex:none}
 .check{display:flex!important;grid-auto-flow:column;align-items:center;justify-content:start;gap:9px!important}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
