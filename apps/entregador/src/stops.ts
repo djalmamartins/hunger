@@ -37,3 +37,9 @@ export function planStops(rides: StopRide[], me: Point | null, pointOf: (id: str
   }
   return plan;
 }
+
+/** Parada para onde ele está indo. Não troca no meio do caminho só porque outra ficou mais perto; `ride` é a corrida que ele escolheu ao abrir. */
+export function holdStop(stops: Stop[], held: Stop | null, ride?: string): Stop | null {
+  const same = held && stops.find((s) => s.kind === held.kind && s.rides.some((id) => held.rides.includes(id)));
+  return same || (!held && ride && stops.find((s) => s.rides.includes(ride))) || stops[0] || null;
+}

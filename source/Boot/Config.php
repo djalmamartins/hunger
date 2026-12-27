@@ -69,6 +69,8 @@ if ($hungerEnvironment === "testing") {
 define("CONF_APP_ENV", $hungerEnvironment);
 define("CONF_APP_DEBUG", filter_var(getenv("APP_DEBUG") ?: false, FILTER_VALIDATE_BOOL));
 define("CONF_APP_URL", rtrim(getenv("APP_URL") ?: "", "/"));
+// Programa de rotas próprio (docs/ROTAS.md). Vazio: o aplicativo do entregador fica sem o caminho.
+define("CONF_ROUTES_URL", rtrim(getenv("HUNGER_ROUTES_URL") ?: "", "/"));
 define("CONF_BASE_DOMAIN", strtolower(getenv("HUNGER_BASE_DOMAIN") ?: "hunger.lab"));
 
 date_default_timezone_set(getenv("APP_TIMEZONE") ?: "America/Sao_Paulo");

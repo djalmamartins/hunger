@@ -1,8 +1,8 @@
 import { api, brand, Button, distance, distanceText, errorText, Icon, money, Notice, Photo, plural, SpokenCode, Text, useTheme } from '@hunger/shared';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
-import { useCourier } from './courier';
 import { DeliverSheet } from './deliver-sheet';
 import { useDesk } from './desk';
 import { SharingCard, useSharing } from './sharing';
@@ -48,7 +48,7 @@ export function Route({ ride }: { ride: Ride }) {
 export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: string) => void }) {
   const theme = useTheme();
   const { reload, hush } = useDesk();
-  const { profile } = useCourier();
+  const router = useRouter();
   const { me } = useSharing();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +107,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
       ) : (
         <>
           <View style={{ flexDirection: 'row', gap: 11 }}>
-            <Button label="Ver rota" icon="map" kind="quiet" onPress={() => openGoogleMaps(ride, profile?.signup.vehicle)} style={{ flex: 1 }} />
+            <Button label="Ver rota" icon="map" kind="quiet" onPress={() => router.push({ pathname: '/navigate', params: { ride: ride.id } })} style={{ flex: 1 }} />
             {(ride.status === 'ready' ? ride.store.phone : ride.customer.phone) ? <Button label="Ligar" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${ride.status === 'ready' ? ride.store.phone : ride.customer.phone}`)} style={{ flex: 1 }} /> : null}
           </View>
           {ride.status === 'delivering' ? (

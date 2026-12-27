@@ -24,6 +24,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Point | null>(null);
   const online = !!desk?.online;
   const needed = online || !!desk?.mine.length;
+  const riding = !!desk?.mine.length;
   const delivering = !!desk?.mine.some((r) => r.status === 'delivering');
 
   const check = useCallback(async () => {
@@ -53,14 +54,20 @@ export function SharingProvider({ children }: { children: ReactNode }) {
     const send = () => {
       if (!last || AppState.currentState !== 'active') return;
       const { latitude: lat, longitude: lng, accuracy } = last.coords;
-      setMe({ lat, lng });
       // Indisponível, indo buscar um pedido já aceito: a posição fica só no aparelho.
       if (!online && !delivering) return;
       api('/courier/position', { lat, lng, accuracy }).then(() => stopped || setSent(true), () => stopped || setSent(false));
     };
-    watchPositionAsync({ accuracy: Accuracy.High, timeInterval: 4000, distanceInterval: 0 }, (position) => {
+    let shown = 0;
+    // Com corrida aceita, o mapa do caminho precisa andar junto; sem ela, basta de vez em quando.
+    const every = riding ? 1500 : EVERY.online;
+    watchPositionAsync({ accuracy: riding ? Accuracy.BestForNavigation : Accuracy.High, timeInterval: riding ? 1500 : 4000, distanceInterval: 0 }, (position) => {
       const first = !last;
       last = position;
+      if (Date.now() - shown >= every) {
+        shown = Date.now();
+        setMe({ lat: position.coords.latitude, lng: position.coords.longitude });
+      }
       if (first) send();
     }).then((w) => (stopped ? w.remove() : (watch = w)), () => check());
     const timer = setInterval(send, delivering ? EVERY.delivering : EVERY.online);
@@ -74,6 +81,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         getCurrentPositionAsync({ accuracy: Accuracy.High }).then((position) => {
           if (stopped) return;
           last = position;
+          setMe({ lat: position.coords.latitude, lng: position.coords.longitude });
           send();
         }, () => {});
       }
@@ -88,7 +96,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
       deactivateKeepAwake('delivery').catch(() => {});
       setSent(false);
     };
-  }, [active, online, delivering, check]);
+  }, [active, online, riding, delivering, check]);
 
   useEffect(() => {
     if (!active) setMe(null);

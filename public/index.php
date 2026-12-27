@@ -73,6 +73,7 @@ $route->post('/courier/documents/{kind}', 'Courier:document');
 $route->post('/courier/submit', 'Courier:submit');
 $route->post('/courier/online', 'Courier:online');
 $route->post('/courier/position', 'Courier:position');
+$route->post('/courier/directions', 'Courier:directions');
 $route->get('/courier/rides', 'Courier:rides');
 $route->get('/courier/rides/done', 'Courier:done');
 $route->post('/courier/rides/{id}/{action}', 'Courier:act');
