@@ -91,9 +91,39 @@ export function IconButton({ name, label, onPress, color, background, size = 44,
   );
 }
 
+/**
+ * No iPhone, reescrever o campo a cada letra perde a tecla que chega no meio do caminho. Aqui o texto só volta
+ * para o campo quando muda por fora ou por máscara; enquanto a pessoa digita, quem manda é o próprio campo.
+ */
+function useFieldText({ value, onChangeText, onEndEditing }: TextInputProps): Pick<TextInputProps, 'value' | 'defaultValue' | 'onChangeText' | 'onEndEditing'> {
+  const [typed, setTyped] = useState(value);
+  const [written, setWritten] = useState({ text: value, pending: false });
+  if (value !== typed) {
+    setTyped(value);
+    setWritten({ text: value, pending: true });
+  }
+  if (Platform.OS === 'web' || value === undefined) return { value, onChangeText, onEndEditing };
+  const change = (text: string) => {
+    setTyped(text);
+    setWritten((w) => (w.pending ? { ...w, pending: false } : w));
+    onChangeText?.(text);
+  };
+  return {
+    defaultValue: written.text,
+    value: written.pending ? written.text : undefined,
+    onChangeText: change,
+    // Se alguma tecla não foi avisada, ao sair do campo vale o que está na tela.
+    onEndEditing: (e) => {
+      if (e.nativeEvent.text !== typed) change(e.nativeEvent.text);
+      onEndEditing?.(e);
+    },
+  };
+}
+
 export function Field({ label, hint, style, ...props }: TextInputProps & { label: string; hint?: string; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
+  const text = useFieldText(props);
   return (
     <View style={[{ gap: 6 }, style]}>
       <Text size={13} weight="medium">
@@ -105,6 +135,7 @@ export function Field({ label, hint, style, ...props }: TextInputProps & { label
         selectionColor={brand.yellow}
         maxFontSizeMultiplier={1.4}
         {...props}
+        {...text}
         onFocus={(e) => (setFocused(true), props.onFocus?.(e))}
         onBlur={(e) => (setFocused(false), props.onBlur?.(e))}
         style={{ minHeight: props.multiline ? 88 : 50, borderRadius: 12, borderWidth: 1.5, borderColor: focused ? brand.yellow : theme.border, backgroundColor: theme.surface, color: theme.text, fontFamily: fonts.regular, fontSize: 15, paddingHorizontal: 14, paddingVertical: 12, textAlignVertical: props.multiline ? 'top' : 'center' }}

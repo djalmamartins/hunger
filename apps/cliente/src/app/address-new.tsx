@@ -19,7 +19,7 @@ export default function NewAddress() {
       router.back();
     });
   const complete = form.street.trim() && form.number.trim() && form.district.trim() && form.city.trim() && /^[a-z]{2}$/i.test(form.state);
-  // Trocar o texto a cada letra embaralha a digitação rápida no iPhone: a UF só vira maiúscula ao sair do campo.
+  // A UF só vira maiúscula ao sair do campo: trocar o texto a cada letra atrapalha a digitação no iPhone.
   return (
     <Screen header={<Header title="Novo endereço" />} footer={<><Notice kind="error" text={error} /><Button label="Salvar endereço" busy={busy} disabled={!complete} onPress={save} /></>}>
       {input('label', 'Nome do endereço (opcional)', { placeholder: 'Casa, trabalho...', maxLength: 40 })}
