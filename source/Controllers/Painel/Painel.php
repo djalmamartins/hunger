@@ -65,8 +65,9 @@ final class Painel extends Base
         }
         $this->admin = new StoreAdmin();
         [, , , $view, $module] = self::MENU[$section];
-        if (!Access::can($permission ?? $view, $this->user) || !$this->hasModule($module)) {
-            $this->render('denied', ['title' => 'Acesso negado', 'current' => $section], 403);
+        $allowed = Access::can($permission ?? $view, $this->user);
+        if (!$allowed || !$this->hasModule($module)) {
+            $this->render('denied', ['title' => 'Acesso negado', 'current' => $section, 'module' => $allowed ? self::MENU[$section][0] : null], 403);
             return false;
         }
         return true;
@@ -112,7 +113,7 @@ final class Painel extends Base
         $m = new Metrics();
         $finance = Access::can('store.finance.view', $this->user);
         $this->render('dashboard', ['title' => 'Início', 'current' => 'inicio', 'finance' => $finance, 'today' => $m->today(), 'hours' => $finance ? $m->salesByHour() : [],
-            'top' => $m->topProducts(), 'reviews' => $this->admin->reviews(5), 'recent' => Access::can('store.orders.view', $this->user) ? (new Orders())->recent() : []]);
+            'top' => $m->topProducts(), 'reviews' => $this->hasModule('avaliacoes') ? $this->admin->reviews(5) : null, 'recent' => Access::can('store.orders.view', $this->user) ? (new Orders())->recent() : []]);
     }
 
     public function orders(array $data): void
@@ -216,7 +217,7 @@ final class Painel extends Base
     public function menu(array $data): void
     {
         if ($this->open('cardapio')) {
-            $this->render('menu', ['title' => 'Cardápio', 'current' => 'cardapio', 'categories' => $this->admin->menu()]);
+            $this->render('menu', ['title' => 'Cardápio', 'current' => 'cardapio', 'categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos()]);
         }
     }
 
@@ -231,7 +232,7 @@ final class Painel extends Base
             redirect('/cardapio');
             return;
         }
-        $this->render('product', ['title' => $product ? 'Editar produto' : 'Novo produto', 'current' => 'cardapio', 'product' => $product, 'categories' => $this->admin->menu()]);
+        $this->render('product', ['title' => $product ? 'Editar produto' : 'Novo produto', 'current' => 'cardapio', 'product' => $product, 'categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos()]);
     }
 
     public function saveProduct(array $data): void

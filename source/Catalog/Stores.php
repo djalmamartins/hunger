@@ -6,20 +6,25 @@ namespace Source\Catalog;
 
 use PDO;
 use Source\Core\Connect;
+use Source\Platform\Modules;
 
 /** Vitrine pública: lojas ativas, com nota, taxa e situação. Só lê o que o cliente pode ver. */
 final class Stores
 {
-    private const SELECT = "SELECT s.*, c.name AS cuisine, c.slug AS cuisine_slug,
+    /** Módulo desligado some da vitrine: sem Entrega não há taxa nem prazo, sem Promoções vale o preço normal. */
+    private static function select(): string
+    {
+        $delivery = Modules::sql('entrega', 's.tenant_id') . ' = 1';
+        $promos = Modules::sql('promocoes', 's.tenant_id') . ' = 1';
+        $area = static fn(string $value): string => "(SELECT {$value} FROM delivery_areas a WHERE a.store_id = s.id AND a.active = 1 AND {$delivery})";
+        return "SELECT s.*, c.name AS cuisine, c.slug AS cuisine_slug, {$delivery} AS delivers,
             (SELECT ROUND(AVG(r.rating), 1) FROM reviews r WHERE r.store_id = s.id) AS rating,
             (SELECT COUNT(*) FROM reviews r WHERE r.store_id = s.id) AS reviews,
-            (SELECT MIN(a.eta_min) FROM delivery_areas a WHERE a.store_id = s.id AND a.active = 1) AS eta_min,
-            (SELECT MAX(a.eta_max) FROM delivery_areas a WHERE a.store_id = s.id AND a.active = 1) AS eta_max,
-            (SELECT MIN(a.fee) FROM delivery_areas a WHERE a.store_id = s.id AND a.active = 1) AS fee_from,
-            (SELECT MIN(a.free_over) FROM delivery_areas a WHERE a.store_id = s.id AND a.active = 1) AS free_over,
-            (SELECT COUNT(*) FROM products p WHERE p.store_id = s.id AND p.promo_price IS NOT NULL AND p.available = 1 AND p.deleted_at IS NULL) AS promos
+            {$area('MIN(a.eta_min)')} AS eta_min, {$area('MAX(a.eta_max)')} AS eta_max, {$area('MIN(a.fee)')} AS fee_from, {$area('MIN(a.free_over)')} AS free_over,
+            (SELECT COUNT(*) FROM products p WHERE p.store_id = s.id AND p.promo_price IS NOT NULL AND p.available = 1 AND p.deleted_at IS NULL AND {$promos}) AS promos
         FROM stores s JOIN tenants t ON t.id = s.tenant_id AND t.status IN ('trial', 'active')
         LEFT JOIN cuisines c ON c.id = s.cuisine_id WHERE s.status = 'active'";
+    }
 
     private PDO $db;
 
@@ -31,7 +36,7 @@ final class Stores
     /** @param array{q?:string,cuisine?:string,kind?:string,featured?:bool,promo?:bool,favorites_of?:int} $filter @return list<object> */
     public function list(array $filter = [], int $limit = 60): array
     {
-        $sql = self::SELECT;
+        $sql = self::select();
         $bind = [];
         if (($filter['q'] ?? '') !== '') {
             $sql .= " AND (s.name LIKE :q1 OR c.name LIKE :q2 OR EXISTS (SELECT 1 FROM products p WHERE p.store_id = s.id AND p.deleted_at IS NULL AND p.available = 1 AND p.name LIKE :q3))";
@@ -66,7 +71,7 @@ final class Stores
 
     public function bySlug(string $slug): ?object
     {
-        $stmt = $this->db->prepare(self::SELECT . ' AND s.slug = :slug');
+        $stmt = $this->db->prepare(self::select() . ' AND s.slug = :slug');
         $stmt->execute(['slug' => $slug]);
         $store = $stmt->fetch();
         return $store ? $this->withOpen($store) : null;
@@ -113,7 +118,7 @@ final class Stores
     /** @return list<object> */
     public function areas(int $storeId): array
     {
-        $stmt = $this->db->prepare('SELECT * FROM delivery_areas WHERE store_id = :s AND active = 1 ORDER BY district');
+        $stmt = $this->db->prepare('SELECT * FROM delivery_areas WHERE store_id = :s AND active = 1 AND ' . Modules::sql('entrega', 'delivery_areas.tenant_id') . ' = 1 ORDER BY district');
         $stmt->execute(['s' => $storeId]);
         return $stmt->fetchAll();
     }
@@ -123,7 +128,7 @@ final class Stores
     {
         $cats = $this->db->prepare('SELECT id, name FROM menu_categories WHERE store_id = :s ORDER BY position, id');
         $cats->execute(['s' => $storeId]);
-        $products = $this->db->prepare('SELECT * FROM products WHERE store_id = :s AND available = 1 AND deleted_at IS NULL ORDER BY position, id');
+        $products = $this->db->prepare('SELECT p.*, IF(' . Modules::sql('promocoes', 'p.tenant_id') . ' = 1, p.promo_price, NULL) AS promo_price FROM products p WHERE store_id = :s AND available = 1 AND deleted_at IS NULL ORDER BY position, id');
         $products->execute(['s' => $storeId]);
         $options = $this->db->prepare('SELECT * FROM product_options WHERE store_id = :s AND available = 1 ORDER BY id');
         $options->execute(['s' => $storeId]);
@@ -151,7 +156,13 @@ final class Stores
     {
         return $this->db->query("SELECT p.*, s.name AS store, s.slug AS store_slug FROM products p JOIN stores s ON s.id = p.store_id AND s.status = 'active'
             JOIN tenants t ON t.id = s.tenant_id AND t.status IN ('trial', 'active')
-            WHERE p.promo_price IS NOT NULL AND p.available = 1 AND p.deleted_at IS NULL ORDER BY (1 - p.promo_price / p.price) DESC LIMIT " . $limit)->fetchAll();
+            WHERE p.promo_price IS NOT NULL AND p.available = 1 AND p.deleted_at IS NULL AND " . Modules::sql('promocoes', 'p.tenant_id') . " = 1 ORDER BY (1 - p.promo_price / p.price) DESC LIMIT " . $limit)->fetchAll();
+    }
+
+    /** Maior desconto no ar, em porcentagem. */
+    public function bestDiscount(): int
+    {
+        return (int)round((float)(($p = $this->promotions(1)[0] ?? null) ? (1 - $p->promo_price / $p->price) * 100 : 0));
     }
 
     /** @return list<object> */

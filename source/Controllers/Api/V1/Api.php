@@ -20,7 +20,7 @@ final class Api extends Endpoint
     {
         return ['slug' => $s->slug, 'name' => $s->name, 'kind' => $s->kind, 'cuisine' => $s->cuisine, 'cuisine_slug' => $s->cuisine_slug, 'featured' => (bool)$s->is_featured, 'promos' => (int)$s->promos, 'open' => $s->open, 'rating' => $s->rating !== null ? (float)$s->rating : null,
             'reviews' => (int)$s->reviews, 'cover' => $s->cover ? asset($s->cover) : null, 'fee_from' => $s->fee_from !== null ? cents($s->fee_from) : null, 'free_over' => $s->free_over !== null ? cents($s->free_over) : null,
-            'eta' => $s->eta_min !== null ? [(int)$s->eta_min, (int)$s->eta_max] : null, 'price_level' => (int)$s->price_level];
+            'eta' => $s->eta_min !== null ? [(int)$s->eta_min, (int)$s->eta_max] : null, 'price_level' => (int)$s->price_level, 'delivery' => (bool)$s->delivers];
     }
 
     public function stores(array $data): void
