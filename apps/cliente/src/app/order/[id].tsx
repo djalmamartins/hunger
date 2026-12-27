@@ -1,14 +1,20 @@
 import { api, brand, Button, clock, dayAndTime, errorText, Field, Header, Icon, Loaded, money, Notice, Screen, Text, Title, useConfirm, useLoad, useTheme } from '@hunger/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
+import { useOrderAlerts } from '@/order-alerts';
 import { isOpen, Rating, stepsOf, Totals } from '@/parts';
 import type { Order } from '@/types';
 
 export default function OrderScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const load = useLoad<Order>(`/orders/${id}`, 8000);
+  const { follow } = useOrderAlerts();
+  const order = load.data;
+  useEffect(() => {
+    if (order) follow(order);
+  }, [order, follow]);
   return (
     <Screen header={<Header title={load.data ? `Pedido #${load.data.number}` : 'Pedido'} />} onRefresh={load.refresh} refreshing={load.refreshing}>
       <Loaded load={load}>{(order) => <Detail order={order} fresh={!!fresh} onChange={load.setData} />}</Loaded>
@@ -29,6 +35,7 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
   const router = useRouter();
   const theme = useTheme();
   const confirm = useConfirm();
+  const { record } = useOrderAlerts();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const steps = stepsOf(order);
@@ -39,7 +46,10 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
     if (!(await confirm({ title: 'Cancelar este pedido?', text: 'A loja ainda não confirmou, então dá para cancelar sem custo.', confirm: 'Cancelar pedido', cancel: 'Manter o pedido', danger: true }))) return;
     setBusy(true);
     try {
-      onChange(await api<Order>(`/orders/${order.id}/cancel`, {}));
+      const cancelled = await api<Order>(`/orders/${order.id}/cancel`, {});
+      // Quem cancelou já sabe: só anota, sem aviso.
+      record(cancelled);
+      onChange(cancelled);
       setError(null);
     } catch (e) {
       setError(errorText(e));

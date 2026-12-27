@@ -6,6 +6,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { useAddresses } from '@/addresses';
 import { useCart } from '@/cart';
 import { toItems, type Cart } from '@/cart-rules';
+import { useOrderAlerts } from '@/order-alerts';
 import { eta, Totals } from '@/parts';
 import type { Order, Quote, Store } from '@/types';
 
@@ -23,6 +24,7 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
   const router = useRouter();
   const account = useSession().account!;
   const { clear } = useCart();
+  const { record } = useOrderAlerts();
   const { current } = useAddresses();
   const delivers = store.delivery !== false && store.areas.length > 0;
   const [type, setType] = useState<'delivery' | 'pickup'>(delivers || !store.pickup ? 'delivery' : 'pickup');
@@ -68,6 +70,7 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
       router.dismissAll();
       router.push({ pathname: '/order/[id]', params: { id: order.id, fresh: '1' } });
       clear();
+      record(order, true);
     } catch (e) {
       setError(e instanceof ApiError && e.code === 'offline' ? 'A conexão caiu antes da resposta. Pode tocar de novo: o pedido não sai em dobro.' : errorText(e));
       setBusy(false);
