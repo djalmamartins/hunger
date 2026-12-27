@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Source\Catalog;
 
+use Source\Orders\Checkout;
 use Source\Platform\Modules;
 use Source\Support\Audit;
 use Source\Support\ValidationError;
