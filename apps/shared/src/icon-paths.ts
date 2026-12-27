@@ -1,4 +1,4 @@
-// Mesmos ícones do sistema web (source/Support/Icon.php): 24 x 24, traço na cor do texto.
+// Mesmos ícones do sistema web (source/Support/Icon.php): 24 x 24, traço na cor do texto. "thumb" só existe aqui.
 export const paths = {
   "home": "<path d=\"M3 10.500 12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/>",
   "bag": "<path d=\"M5 8h14l1 13H4z\"/><path d=\"M8.500 10V7a3.500 3.500 0 0 1 7 0v3\"/>",
@@ -57,6 +57,7 @@ export const paths = {
   "tiktok": "<path d=\"M14 3v11.500a4 4 0 1 1-4-4M14 3c.3 3 2 4.700 5 5\"/>",
   "youtube": "<rect x=\"2.500\" y=\"5.500\" width=\"19\" height=\"13\" rx=\"4\"/><path d=\"m10.500 9.500 4 2.500-4 2.500z\"/>",
   "linkedin": "<rect x=\"3.500\" y=\"3.500\" width=\"17\" height=\"17\" rx=\"3\"/><path d=\"M8 10.500V17M8 7.500v.01M12 17v-6.500M12 13.500c0-4 4.500-4 4.500 0V17\"/>",
+  "thumb": "<path d=\"M3.500 10.500h3.500V20H3.500zM7 11l3.800-7.800c1.500 0 2.700 1.200 2.700 2.700V9h5a2 2 0 0 1 2 2.300l-1.100 7a2 2 0 0 1-2 1.700H7\"/>",
 } as const;
 
 export type IconName = keyof typeof paths;
