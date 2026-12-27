@@ -37,6 +37,7 @@ final class Customer extends Endpoint
             'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null, 'notes' => $o->notes, 'cancel_reason' => $o->cancel_reason,
             'eta' => [self::at(date('Y-m-d H:i:s', strtotime($o->created_at) + 60 * (int)$o->eta_min)), self::at(date('Y-m-d H:i:s', strtotime($o->created_at) + 60 * (int)$o->eta_max))],
             'address' => $o->street !== null ? ['street' => $o->street, 'number' => $o->address_number, 'complement' => $o->complement, 'district' => $o->district, 'city' => $o->city, 'state' => $o->state] : null,
+            'delivery_code' => $o->delivery_code,
             'tracking' => (new Tracking(Connect::getInstance()))->forOrder($o),
             'courier' => !empty($o->courier_name) ? explode(' ', $o->courier_name)[0] : null, 'rating' => isset($o->rating) ? (int)$o->rating : null,
             'can_cancel' => $o->status === Status::NEW, 'can_review' => property_exists($o, 'rating') && $o->rating === null && $o->status === Status::COMPLETED];

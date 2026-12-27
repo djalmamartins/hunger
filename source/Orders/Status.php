@@ -26,6 +26,8 @@ final class Status
 
     public const PAYMENTS = ['pix' => 'Pix na entrega', 'card' => 'Cartão na entrega', 'cash' => 'Dinheiro'];
 
+    public const RECEIVED = ['pix' => 'Pix', 'card' => 'Cartão', 'cash' => 'Dinheiro'];
+
     /** @return list<string> */
     public static function next(string $status, string $type): array
     {
