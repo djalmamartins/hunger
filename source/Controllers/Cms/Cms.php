@@ -69,7 +69,7 @@ final class Cms extends Desk
     public function plans(array $data): void
     {
         if ($this->open()) {
-            $plans = self::rows('SELECT p.*, (SELECT COUNT(*) FROM tenants t WHERE t.plan_id = p.id) AS tenants FROM plans p ORDER BY p.id');
+            $plans = self::rows('SELECT p.*, (SELECT COUNT(*) FROM tenants t WHERE t.plan_id = p.id) AS tenants FROM plans p ORDER BY p.active DESC, p.id');
             foreach ($plans as $p) {
                 $p->modules = Modules::fromJson($p->modules_json);
             }
@@ -108,7 +108,7 @@ final class Cms extends Desk
     public function modules(array $data): void
     {
         if ($this->open()) {
-            $plans = self::rows('SELECT id, name, modules_json FROM plans WHERE active = 1 ORDER BY id');
+            $plans = self::rows('SELECT id, name, modules_json FROM plans WHERE active = 1 OR id IN (SELECT plan_id FROM tenants) ORDER BY active DESC, id');
             foreach ($plans as $p) {
                 $p->modules = Modules::fromJson($p->modules_json);
             }
@@ -132,8 +132,7 @@ final class Cms extends Desk
     {
         if ($this->open()) {
             $b = new Business();
-            $this->render('business', ['title' => 'Negócio', 'current' => 'negocio', 'cost' => $b->fixedCost(), 'funnel' => $b->funnel(), 'quiet' => $b->quiet(), 'adoption' => $b->adoption(),
-                'unpriced' => self::row('SELECT 1 AS x FROM plans WHERE active = 1 AND (commission_percent > 0 OR monthly_price > 0) LIMIT 1') === null] + $b->report());
+            $this->render('business', ['title' => 'Negócio', 'current' => 'negocio', 'cost' => $b->fixedCost(), 'funnel' => $b->funnel(), 'quiet' => $b->quiet(), 'adoption' => $b->adoption()] + $b->report());
         }
     }
 
