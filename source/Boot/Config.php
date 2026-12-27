@@ -20,6 +20,8 @@ if (is_file($environmentFile)) {
         "HUNGER_MAIL_DELIVERY",
         // Senha do servidor SMTP (o resto fica em CMS › Configurações › E-mail) e a caixa que recebe tudo no modo sandbox.
         "HUNGER_SMTP_PASSWORD", "HUNGER_MAIL_SANDBOX",
+        // Programa de rotas próprio (docs/ROTAS.md).
+        "HUNGER_ROUTES_URL",
         // Domínio base dos subdomínios das lojas ({slug}.hunger.lab). No lab: hunger.lab.
         "HUNGER_BASE_DOMAIN",
         // Endereço do Talk do Hunger (botão "Abrir o Talk" em /ambiente/talk). No lab: https://talk-moves.lab.
