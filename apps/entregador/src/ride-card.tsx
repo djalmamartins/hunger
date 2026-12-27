@@ -1,8 +1,9 @@
-import { api, brand, Button, errorText, Icon, money, Notice, Photo, plural, Text, useConfirm, useTheme } from '@hunger/shared';
+import { api, brand, Button, errorText, Icon, money, Notice, Photo, plural, SpokenCode, Text, useTheme } from '@hunger/shared';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { useCourier } from './courier';
+import { DeliverSheet } from './deliver-sheet';
 import { useDesk } from './desk';
 import { SharingCard } from './sharing';
 import type { Ride } from './types';
@@ -46,18 +47,14 @@ export function Route({ ride }: { ride: Ride }) {
 
 export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: string) => void }) {
   const theme = useTheme();
-  const confirm = useConfirm();
   const { reload, hush } = useDesk();
   const { profile } = useCourier();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [delivering, setDelivering] = useState(false);
   const isNew = ride.charge === null && ride.status === 'ready';
 
-  const act = async (action: 'accept' | 'refuse' | 'advance') => {
-    if (action === 'advance' && ride.status === 'delivering') {
-      const ok = await confirm({ title: 'Entregou o pedido?', text: ride.charge ? `Confirme também o recebimento de ${money(ride.charge.total)} (${ride.charge.payment.toLowerCase()}).` : undefined, confirm: 'Sim, entreguei', cancel: 'Ainda não' });
-      if (!ok) return;
-    }
+  const act = async (action: 'accept' | 'refuse') => {
     // Já está respondendo: o sino não precisa continuar.
     hush();
     setBusy(action);
@@ -88,6 +85,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
           <Text size={17} weight="bold">{money(ride.earning)}</Text>
         </View>
       </View>
+      {ride.pickup_code ? <SpokenCode title="Código de retirada" code={ride.pickup_code} hint="Fale este código na loja. Quando ela liberar o pedido, a tela muda sozinha." /> : null}
       <Route ride={ride} />
       {isNew ? null : <SharingCard delivering={ride.status === 'delivering'} />}
       {ride.charge ? (
@@ -109,7 +107,19 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
             <Button label="Ver rota" icon="map" kind="quiet" onPress={() => openGoogleMaps(ride, profile?.signup.vehicle)} style={{ flex: 1 }} />
             {(ride.status === 'ready' ? ride.store.phone : ride.customer.phone) ? <Button label="Ligar" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${ride.status === 'ready' ? ride.store.phone : ride.customer.phone}`)} style={{ flex: 1 }} /> : null}
           </View>
-          <Button label={ride.status === 'ready' ? 'Retirei o pedido' : 'Entreguei'} busy={busy === 'advance'} onPress={() => act('advance')} />
+          {ride.status === 'delivering' ? (
+            <>
+              <Button label="Entregar" onPress={() => setDelivering(true)} />
+              {/* Montado só quando aberto: cada tentativa começa limpa. */}
+              {delivering ? (
+                <DeliverSheet ride={ride} open onClose={() => setDelivering(false)} onDone={async (status) => {
+                  setDelivering(false);
+                  await reload();
+                  onMoved?.(status);
+                }} />
+              ) : null}
+            </>
+          ) : null}
         </>
       )}
     </View>

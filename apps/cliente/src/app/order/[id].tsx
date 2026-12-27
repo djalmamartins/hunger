@@ -1,4 +1,4 @@
-import { api, brand, Button, clock, dayAndTime, errorText, Field, Header, Icon, Loaded, money, Notice, Screen, Text, Title, useConfirm, useLoad, useTheme } from '@hunger/shared';
+import { api, brand, Button, clock, dayAndTime, errorText, Field, Header, Icon, Loaded, money, Notice, Screen, SpokenCode, Text, Title, useConfirm, useLoad, useTheme } from '@hunger/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
@@ -73,6 +73,8 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
         {order.status === 'cancelled' && order.cancel_reason ? <Text soft center>Motivo: {order.cancel_reason}</Text> : null}
       </View>
       <Notice kind="error" text={error} />
+
+      {order.delivery_code ? <SpokenCode title={order.type === 'delivery' ? 'Código de entrega' : 'Código de retirada'} code={order.delivery_code} hint={order.type === 'delivery' ? 'Fale este código ao entregador quando ele chegar com o pedido, não antes.' : 'Fale este código na loja para retirar o pedido.'} /> : null}
 
       <Tracker order={order} />
 
