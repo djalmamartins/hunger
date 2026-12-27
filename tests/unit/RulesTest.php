@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\unit;
+
+use PHPUnit\Framework\TestCase;
+use Source\Catalog\Stores;
+use Source\Orders\Status;
+use Source\Support\Surface;
+
+/** Regras puras: situação do pedido, horário, dinheiro e ambiente pelo endereço. */
+final class RulesTest extends TestCase
+{
+    public function testOrderFlow(): void
+    {
+        self::assertTrue(Status::allows('new', 'confirmed', 'delivery'));
+        self::assertTrue(Status::allows('ready', 'delivering', 'delivery'));
+        self::assertTrue(Status::allows('ready', 'completed', 'pickup'));
+        self::assertFalse(Status::allows('ready', 'delivering', 'pickup'));
+        self::assertFalse(Status::allows('new', 'completed', 'delivery'));
+        self::assertFalse(Status::allows('delivering', 'cancelled', 'delivery'));
+        self::assertFalse(Status::allows('completed', 'new', 'delivery'));
+    }
+
+    public function testOpeningHoursPastMidnight(): void
+    {
+        $friday = [(object)['weekday' => 5, 'opens' => '18:00:00', 'closes' => '02:00:00']];
+        $at = static fn(string $when): bool => Stores::openAt($friday, new \DateTimeImmutable($when));
+        self::assertFalse($at('2026-12-25 17:59')); // sexta
+        self::assertTrue($at('2026-12-25 23:30'));
+        self::assertTrue($at('2026-12-26 01:59')); // madrugada de sábado
+        self::assertFalse($at('2026-12-26 02:00'));
+        self::assertFalse($at('2026-12-25 01:00'));
+    }
+
+    public function testMoneyNeverUsesFloatRounding(): void
+    {
+        self::assertSame(1999, cents('19.99'));
+        self::assertSame('0.05', decimal(5));
+        self::assertSame(123456, parse_money('1.234,56'));
+        self::assertSame(3290, parse_money('R$ 32,90'));
+        self::assertNull(parse_money('abc'));
+        self::assertNull(parse_money('-5'));
+    }
+
+    public function testSurfaceByHost(): void
+    {
+        self::assertSame('painel', Surface::fromHost('painel.hunger.lab:8080'));
+        self::assertSame('entregador', Surface::fromHost('entregador.hunger.lab'));
+        self::assertSame(Surface::SITE, Surface::fromHost('www.hunger.lab'));
+        self::assertSame(Surface::SITE, Surface::fromHost('localhost:8080'));
+    }
+}

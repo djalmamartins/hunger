@@ -1,0 +1,8 @@
+DirectoryIndex index.php
+AddDefaultCharset utf-8
+AddCharset utf-8 .css .js
+Options -Indexes
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]

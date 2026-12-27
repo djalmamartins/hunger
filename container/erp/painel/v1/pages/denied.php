@@ -1,0 +1,1 @@
+<?php $this->layout('default', $this->data()); ?><section class="card pad center"><h1>Você não tem acesso a esta área</h1><p class="muted">Quem administra a loja pode mudar isso em Equipe, ou o módulo está desligado para esta empresa.</p></section>

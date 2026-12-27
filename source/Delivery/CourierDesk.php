@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Source\Delivery;
+
+use PDO;
+use Source\Core\Connect;
+use Source\Orders\OrderError;
+use Source\Orders\Orders;
+use Source\Orders\Status;
+
+/** Mesa do entregador: corridas novas da cidade dele, em rota, concluídas e ganhos. */
+final class CourierDesk
+{
+    private const SELECT = 'SELECT o.*, s.name AS store, s.logo AS store_logo, s.phone AS store_phone, s.street AS store_street, s.number AS store_number,
+        s.district AS store_district, s.city AS store_city, s.state AS store_state FROM orders o JOIN stores s ON s.id = o.store_id';
+
+    private PDO $db;
+
+    public function __construct(public readonly object $courier, ?PDO $pdo = null)
+    {
+        $this->db = $pdo ?? Connect::getInstance();
+    }
+
+    public static function forUser(int $userId, ?PDO $pdo = null): ?self
+    {
+        $db = $pdo ?? Connect::getInstance();
+        $stmt = $db->prepare('SELECT * FROM couriers WHERE user_id = :u');
+        $stmt->execute(['u' => $userId]);
+        $courier = $stmt->fetch();
+        return $courier ? new self($courier, $db) : null;
+    }
+
+    public function approved(): bool
+    {
+        return $this->courier->status === 'approved';
+    }
+
+    /** @return list<object> */
+    public function available(): array
+    {
+        if (!$this->approved() || !(int)$this->courier->is_online) {
+            return [];
+        }
+        $stmt = $this->db->prepare(self::SELECT . " WHERE o.status = 'ready' AND o.type = 'delivery' AND o.courier_id IS NULL AND o.courier_called_at IS NOT NULL AND s.city = :city
+            AND NOT EXISTS (SELECT 1 FROM courier_refusals r WHERE r.order_id = o.id AND r.courier_id = :c) ORDER BY o.courier_called_at LIMIT 20");
+        $stmt->execute(['city' => $this->courier->city, 'c' => $this->courier->id]);
+        return array_map([$this, 'hideCustomer'], Orders::attachItems($this->db, $stmt->fetchAll()));
+    }
+
+    /** Antes do aceite o entregador vê só o bairro do cliente: nome, telefone e endereço aparecem depois (LGPD). */
+    private function hideCustomer(object $o): object
+    {
+        $o->customer_name = 'Cliente em ' . $o->district;
+        $o->customer_phone = $o->street = $o->address_number = $o->complement = $o->notes = $o->zipcode = null;
+        return $o;
+    }
+
+    /** @return list<object> */
+    public function mine(bool $done = false): array
+    {
+        $stmt = $this->db->prepare(self::SELECT . ' WHERE o.courier_id = :c AND o.status IN (' . ($done ? "'completed'" : "'ready','delivering'") . ') ORDER BY o.created_at DESC LIMIT 50');
+        $stmt->execute(['c' => $this->courier->id]);
+        $rows = Orders::attachItems($this->db, $stmt->fetchAll());
+        return $done ? array_map([$this, 'hideCustomer'], $rows) : $rows;
+    }
+
+    public function setOnline(bool $online): void
+    {
+        $this->db->prepare('UPDATE couriers SET is_online = :o WHERE id = :c')->execute(['o' => (int)($online && $this->approved()), 'c' => $this->courier->id]);
+    }
+
+    public function accept(string $uuid): void
+    {
+        // Só entra na lista quem pode aceitar; a gravação condicional garante um único entregador por pedido.
+        if (!in_array($uuid, array_column($this->available(), 'uuid'), true)) {
+            throw new OrderError('Esta corrida não está mais disponível.');
+        }
+        $stmt = $this->db->prepare("UPDATE orders SET courier_id = :c WHERE uuid = :u AND courier_id IS NULL AND status = 'ready'");
+        $stmt->execute(['c' => $this->courier->id, 'u' => $uuid]);
+        if ($stmt->rowCount() !== 1) {
+            throw new OrderError('Outro entregador aceitou esta corrida primeiro.');
+        }
+    }
+
+    public function refuse(string $uuid): void
+    {
+        $this->db->prepare("INSERT IGNORE INTO courier_refusals (courier_id, order_id) SELECT :c, id FROM orders WHERE uuid = :u AND courier_id IS NULL AND status = 'ready'")
+            ->execute(['c' => $this->courier->id, 'u' => $uuid]);
+    }
+
+    /** Retirou na loja (pronto → em entrega) ou entregou (em entrega → concluído). */
+    public function advance(string $uuid): string
+    {
+        foreach ($this->mine() as $order) {
+            if ($order->uuid === $uuid) {
+                $to = $order->status === Status::READY ? Status::DELIVERING : Status::COMPLETED;
+                Orders::transition($this->db, $order, $to, (int)$this->courier->user_id);
+                return $to;
+            }
+        }
+        throw new OrderError('Esta entrega não está com você.');
+    }
+
+    /** @return array{today:int,today_cents:int,total:int,week:list<array{day:string,cents:int,n:int}>} */
+    public function earnings(): array
+    {
+        $stmt = $this->db->prepare("SELECT DATE(completed_at) AS d, COUNT(*) AS n, SUM(courier_fee) AS v FROM orders
+            WHERE courier_id = :c AND status = 'completed' AND completed_at >= CURDATE() - INTERVAL 6 DAY GROUP BY DATE(completed_at)");
+        $stmt->execute(['c' => $this->courier->id]);
+        $rows = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), null, 'd');
+        $week = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $day = date('Y-m-d', strtotime("-{$i} days"));
+            $week[] = ['day' => $day, 'cents' => cents($rows[$day]['v'] ?? 0), 'n' => (int)($rows[$day]['n'] ?? 0)];
+        }
+        $total = $this->db->prepare("SELECT COUNT(*) FROM orders WHERE courier_id = :c AND status = 'completed'");
+        $total->execute(['c' => $this->courier->id]);
+        return ['today' => $week[6]['n'], 'today_cents' => $week[6]['cents'], 'total' => (int)$total->fetchColumn(), 'week' => $week];
+    }
+}

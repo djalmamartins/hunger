@@ -1,0 +1,26 @@
+{
+    "name": "djalmamartins/hunger",
+    "description": "Hunger | Plataforma de delivery",
+    "license": "proprietary",
+    "minimum-stability": "stable",
+    "autoload": {
+        "psr-4": { "Source\\": "source/" },
+        "files": ["source/Boot/Config.php", "source/Boot/Helpers.php"]
+    },
+    "autoload-dev": { "psr-4": { "Tests\\": "tests/" } },
+    "require": {
+        "php": ">=8.2",
+        "ext-pdo_mysql": "*", "ext-mbstring": "*", "ext-intl": "*", "ext-fileinfo": "*", "ext-gd": "*", "ext-sodium": "*",
+        "movescode/view": "^1.0",
+        "movescode/router": "^1.1",
+        "phpmailer/phpmailer": "^7.4"
+    },
+    "require-dev": { "phpunit/phpunit": "^11.5" },
+    "scripts": {
+        "db:status": "@php service/commands/database-migrate.php status",
+        "db:migrate": "@php service/commands/database-migrate.php apply",
+        "db:rollback": "@php service/commands/database-migrate.php rollback",
+        "lab:seed": "@php service/commands/lab-seed.php",
+        "test": "HUNGER_ENV=testing vendor/bin/phpunit"
+    }
+}

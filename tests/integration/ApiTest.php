@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\integration;
+
+use PHPUnit\Framework\TestCase;
+use Source\Api\TokenAuth;
+use Source\Controllers\Api\V1\Account;
+use Source\Controllers\Api\V1\Courier;
+use Source\Controllers\Api\V1\Customer;
+use Source\Controllers\Api\V1\Endpoint;
+use Source\Core\Connect;
+use Source\Delivery\CourierSignup;
+use Source\Models\User;
+use Source\Services\SessionRevocation;
+use Source\Support\ValidationError;
+
+/** API dos aplicativos: token, pedido do próprio cliente, inscrição do entregador e exclusão de conta. */
+final class ApiTest extends TestCase
+{
+    private const CPF = '52998224725';
+
+    protected function setUp(): void
+    {
+        $db = Connect::getInstance();
+        $db->exec('DELETE FROM orders');
+        $db->exec('DELETE FROM api_tokens');
+        $db->exec('DELETE FROM auth_throttle_events');
+        $db->exec('DELETE FROM user_session_revocations');
+        $db->exec('DELETE FROM users WHERE id > 6');
+        SessionRevocation::clearCache();
+        $_SESSION = [];
+        $_SERVER['HTTP_AUTHORIZATION'] = '';
+    }
+
+    protected function tearDown(): void
+    {
+        Endpoint::$body = null;
+        unset($_SERVER['HTTP_AUTHORIZATION']);
+    }
+
+    /** @return array{0:int,1:array} */
+    private function call(string $class, string $action, array $body = [], array $path = []): array
+    {
+        Endpoint::$body = $body;
+        ob_start();
+        (new $class())->{$action}($path);
+        return [http_response_code(), json_decode((string)ob_get_clean(), true)];
+    }
+
+    private function signIn(int $userId): void
+    {
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . (new TokenAuth())->issue(User::findById($userId), 'teste');
+    }
+
+    private function register(): array
+    {
+        [$status, $r] = $this->call(Account::class, 'register', ['name' => 'Nova Pessoa', 'email' => 'nova@teste.lab', 'phone' => '31999990000', 'password' => 'Girafa-azul-93', 'terms' => true]);
+        self::assertSame(201, $status, json_encode($r));
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $r['data']['token'];
+        return $r['data'];
+    }
+
+    private function order(array $over = []): array
+    {
+        return $over + ['store' => 'loja-a', 'type' => 'delivery', 'items' => [['id' => '00000001-0000-4000-8000-000000000000', 'qty' => 1]], 'customer_name' => 'Nova Pessoa', 'customer_phone' => '31999990000',
+            'street' => 'Rua A', 'address_number' => '1', 'district' => 'Centro', 'payment_method' => 'pix', 'total' => 1];
+    }
+
+    public function testTokenIsStoredOnlyAsHashAndLogoutKillsIt(): void
+    {
+        $token = $this->register()['token'];
+        $stored = Connect::getInstance()->query('SELECT token_hash FROM api_tokens')->fetchColumn();
+        self::assertSame(hash('sha256', $token), $stored);
+        self::assertSame(200, $this->call(Account::class, 'show')[0]);
+        $this->call(Account::class, 'logout');
+        self::assertSame(401, $this->call(Account::class, 'show')[0]);
+    }
+
+    public function testGlobalLogoutAndExpiryInvalidateTheToken(): void
+    {
+        $this->signIn(6);
+        self::assertSame(200, $this->call(Account::class, 'show')[0]);
+        Connect::getInstance()->exec('UPDATE api_tokens SET expires_at = NOW() - INTERVAL 1 MINUTE');
+        self::assertSame(401, $this->call(Account::class, 'show')[0]);
+        $this->signIn(6);
+        (new SessionRevocation())->revokeAll(6, SessionRevocation::nowMs() + 5);
+        self::assertSame(401, $this->call(Account::class, 'show')[0]);
+    }
+
+    public function testWrongPasswordIsBlockedAfterSixTries(): void
+    {
+        $this->register();
+        for ($i = 0; $i < 6; $i++) {
+            self::assertSame(401, $this->call(Account::class, 'login', ['email' => 'nova@teste.lab', 'password' => 'errada'])[0]);
+        }
+        self::assertSame(429, $this->call(Account::class, 'login', ['email' => 'nova@teste.lab', 'password' => 'Girafa-azul-93'])[0]);
+    }
+
+    public function testChallengeTokenDoesNotOpenTheAccount(): void
+    {
+        $_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . (new TokenAuth())->issue(User::findById(6), 'teste', 'challenge');
+        self::assertSame(401, $this->call(Account::class, 'show')[0]);
+    }
+
+    public function testCustomerOrdersSeesOnlyOwnAndCancelsOnlyWhileNew(): void
+    {
+        $this->register();
+        [$status, $r] = $this->call(Customer::class, 'place', $this->order());
+        self::assertSame(201, $status, json_encode($r));
+        self::assertSame(3100, $r['data']['total']); // promoção 25 + entrega 6, nunca o total enviado
+        $id = $r['data']['id'];
+        self::assertSame('app', Connect::getInstance()->query('SELECT channel FROM orders')->fetchColumn());
+
+        $mine = $_SERVER['HTTP_AUTHORIZATION'];
+        $this->signIn(6);
+        self::assertSame(404, $this->call(Customer::class, 'show', [], ['id' => $id])[0]);
+        self::assertSame(404, $this->call(Customer::class, 'cancel', [], ['id' => $id])[0]);
+
+        $_SERVER['HTTP_AUTHORIZATION'] = $mine;
+        Connect::getInstance()->exec("UPDATE orders SET status = 'confirmed'");
+        self::assertSame(422, $this->call(Customer::class, 'cancel', [], ['id' => $id])[0]);
+        Connect::getInstance()->exec("UPDATE orders SET status = 'new'");
+        self::assertSame('cancelled', $this->call(Customer::class, 'cancel', [], ['id' => $id])[1]['data']['status']);
+    }
+
+    private function photo(): array
+    {
+        $file = (string)tempnam(sys_get_temp_dir(), 'foto');
+        imagejpeg(imagecreatetruecolor(2000, 1000), $file);
+        return ['tmp_name' => $file, 'error' => UPLOAD_ERR_OK];
+    }
+
+    private function data(array $over = []): array
+    {
+        return $over + ['vehicle' => 'moto', 'city' => 'Lafaiete', 'document' => '529.982.247-25', 'birth_date' => '1990-05-10', 'plate' => 'abc-1d23', 'license_number' => '12345678901', 'license_expires_on' => date('Y-m-d', strtotime('+1 year'))];
+    }
+
+    public function testCourierSignupGoesFromDraftToReviewAndWorksOnlyWhenApproved(): void
+    {
+        $this->register();
+        self::assertSame('none', $this->call(Courier::class, 'show')[1]['data']['status']);
+        [$status, $r] = $this->call(Courier::class, 'signup', $this->data());
+        self::assertSame(200, $status, json_encode($r));
+        self::assertSame('draft', $r['data']['status']);
+        self::assertSame(422, $this->call(Courier::class, 'submit')[0], 'sem as fotos não envia');
+
+        $userId = (int)Connect::getInstance()->query("SELECT id FROM users WHERE email = 'nova@teste.lab'")->fetchColumn();
+        $signup = new CourierSignup($userId);
+        foreach (['selfie', 'license', 'vehicle'] as $kind) {
+            $signup->addDocument($kind, $this->photo());
+        }
+        $file = CourierSignup::path($signup->documents((int)$signup->courier()->id)['selfie']);
+        self::assertSame(1600, getimagesize($file)[0]);
+        self::assertSame('pending', $this->call(Courier::class, 'submit')[1]['data']['status']);
+        self::assertSame(422, $this->call(Courier::class, 'signup', $this->data())[0], 'em análise não muda');
+        self::assertSame(403, $this->call(Courier::class, 'rides')[0]);
+
+        Connect::getInstance()->exec("UPDATE couriers SET status = 'rejected', review_note = 'CNH ilegível' WHERE user_id = {$userId}");
+        self::assertSame('CNH ilegível', $this->call(Courier::class, 'show')[1]['data']['note']);
+        self::assertSame('pending', $this->call(Courier::class, 'submit')[1]['data']['status']);
+        Connect::getInstance()->exec("UPDATE couriers SET status = 'approved' WHERE user_id = {$userId}");
+        self::assertSame(200, $this->call(Courier::class, 'rides')[0]);
+
+        // Excluir a conta apaga os dados e as fotos.
+        self::assertSame(422, $this->call(Account::class, 'close', ['password' => 'errada'])[0]);
+        self::assertSame(200, $this->call(Account::class, 'close', ['password' => 'Girafa-azul-93'])[0]);
+        self::assertFileDoesNotExist($file);
+        self::assertSame(401, $this->call(Account::class, 'show')[0]);
+        self::assertNull(User::findByEmail('nova@teste.lab'));
+        self::assertNull($signup->courier()->document);
+    }
+
+    public function testBicycleNeedsNoLicenseAndSameCpfIsRefused(): void
+    {
+        $this->register();
+        $r = $this->call(Courier::class, 'signup', $this->data(['vehicle' => 'bicicleta', 'plate' => '', 'license_number' => '', 'license_expires_on' => '']))[1];
+        self::assertSame(['selfie'], array_column($r['data']['missing'], 'key'));
+        Connect::getInstance()->exec("INSERT INTO users (id, uuid, name, email, password) VALUES (50, UUID(), 'Outro', 'outro@teste.lab', 'x')");
+        $this->expectException(ValidationError::class);
+        (new CourierSignup(50))->save($this->data());
+    }
+
+    public function testAccountWithOpenOrderOrStoreAccessCannotBeClosed(): void
+    {
+        $this->register();
+        $this->call(Customer::class, 'place', $this->order());
+        self::assertSame(422, $this->call(Account::class, 'close', ['password' => 'Girafa-azul-93'])[0]);
+        self::assertTrue(CourierSignup::validCpf(self::CPF));
+        self::assertFalse(CourierSignup::validCpf('52998224724'));
+        self::assertFalse(CourierSignup::validCpf('11111111111'));
+    }
+}

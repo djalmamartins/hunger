@@ -1,0 +1,13 @@
+/vendor/
+/.transfer/
+/storage/*/*
+!/storage/*/.gitkeep
+.env
+.env.*
+!.env.example
+*.sql.gz
+*.pem
+*.key
+.phpunit.result.cache
+.phpunit.cache/
+.DS_Store

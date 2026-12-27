@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Source\Orders;
+
+use PDO;
+use Source\Tenancy\TenantRepository;
+
+/** Pedidos da loja em uso no painel. Toda consulta leva tenant_id e store_id da sessão. */
+final class Orders extends TenantRepository
+{
+    /** Quadro: pedidos em aberto do dia, com itens. @return list<object> */
+    public function board(string $type = '', string $q = ''): array
+    {
+        [$scope, $bind] = $this->storeScope('o');
+        $sql = "SELECT o.*, u.name AS courier_name FROM orders o LEFT JOIN couriers c ON c.id = o.courier_id LEFT JOIN users u ON u.id = c.user_id
+            WHERE {$scope} AND o.status IN ('new','confirmed','preparing','ready','delivering')";
+        if (isset(Status::TYPES[$type])) {
+            $sql .= ' AND o.type = :type';
+            $bind['type'] = $type;
+        }
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $sql .= ' AND (o.customer_name LIKE :q1 OR o.number = :qn OR EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.name LIKE :q2))';
+            $bind += ['q1' => $like, 'q2' => $like, 'qn' => (int)ltrim($q, '#')];
+        }
+        $stmt = $this->db()->prepare($sql . ' ORDER BY o.created_at');
+        $stmt->execute($bind);
+        return $this->withItems($stmt->fetchAll());
+    }
+
+    /** @return list<object> */
+    public function recent(int $limit = 5): array
+    {
+        [$scope, $bind] = $this->storeScope();
+        $stmt = $this->db()->prepare("SELECT * FROM orders WHERE {$scope} AND status <> 'cancelled' ORDER BY created_at DESC, id DESC LIMIT " . $limit);
+        $stmt->execute($bind);
+        return $this->withItems($stmt->fetchAll());
+    }
+
+    /** @return list<object> */
+    public function history(int $limit = 60): array
+    {
+        [$scope, $bind] = $this->storeScope();
+        $stmt = $this->db()->prepare("SELECT * FROM orders WHERE {$scope} AND status IN ('completed','cancelled') ORDER BY created_at DESC LIMIT " . $limit);
+        $stmt->execute($bind);
+        return $this->withItems($stmt->fetchAll());
+    }
+
+    public function find(string $uuid): ?object
+    {
+        [$scope, $bind] = $this->storeScope('o');
+        $stmt = $this->db()->prepare("SELECT o.*, u.name AS courier_name FROM orders o LEFT JOIN couriers c ON c.id = o.courier_id LEFT JOIN users u ON u.id = c.user_id
+            WHERE {$scope} AND o.uuid = :uuid");
+        $stmt->execute($bind + ['uuid' => $uuid]);
+        $order = $stmt->fetch();
+        if (!$order) {
+            return null;
+        }
+        $order = $this->withItems([$order])[0];
+        $events = $this->db()->prepare('SELECT e.*, u.name AS user_name FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = :o ORDER BY e.id');
+        $events->execute(['o' => $order->id]);
+        $order->events = $events->fetchAll();
+        return $order;
+    }
+
+    /** @return array<string,int> quantos em cada situação aberta, e o total por tipo */
+    public function counts(): array
+    {
+        [$scope, $bind] = $this->storeScope();
+        $stmt = $this->db()->prepare("SELECT status, type, COUNT(*) AS n FROM orders WHERE {$scope} AND status IN ('new','confirmed','preparing','ready','delivering') GROUP BY status, type");
+        $stmt->execute($bind);
+        $out = array_fill_keys([...Status::OPEN, ...array_keys(Status::TYPES), 'all'], 0);
+        foreach ($stmt->fetchAll() as $row) {
+            foreach ([$row->status, $row->type, 'all'] as $k) {
+                $out[$k] += (int)$row->n;
+            }
+        }
+        return $out;
+    }
+
+    /** Muda quando qualquer pedido da loja muda: o painel só recarrega quando este valor é outro. */
+    public function stamp(): string
+    {
+        [$scope, $bind] = $this->storeScope();
+        $stmt = $this->db()->prepare("SELECT CONCAT(COUNT(*), '-', COALESCE(MAX(updated_at), '')) FROM orders WHERE {$scope}");
+        $stmt->execute($bind);
+        return md5((string)$stmt->fetchColumn());
+    }
+
+    public function move(string $uuid, string $to, int $userId, ?string $reason = null): void
+    {
+        $order = $this->find($uuid) ?? throw new OrderError('Pedido não encontrado.');
+        self::transition($this->db(), $order, $to, $userId, $reason);
+    }
+
+    /** Chama um entregador do Hunger para um pedido pronto. */
+    public function callCourier(string $uuid): void
+    {
+        [$scope, $bind] = $this->storeScope();
+        $stmt = $this->db()->prepare("UPDATE orders SET courier_called_at = COALESCE(courier_called_at, NOW()) WHERE {$scope} AND uuid = :uuid AND type = 'delivery' AND status = 'ready'");
+        $stmt->execute($bind + ['uuid' => $uuid]);
+        $order = $this->find($uuid);
+        if ($order === null || $order->courier_called_at === null) {
+            throw new OrderError('Só dá para chamar entregador para um pedido de delivery que está pronto.');
+        }
+    }
+
+    /** Troca de situação com trava: se outra pessoa mudou o pedido antes, nada é gravado. */
+    public static function transition(PDO $db, object $order, string $to, ?int $userId, ?string $reason = null): void
+    {
+        if (!Status::allows($order->status, $to, $order->type)) {
+            throw new OrderError('O pedido #' . $order->number . ' está como "' . (Status::LABELS[$order->status] ?? $order->status) . '" e não pode ir para "' . (Status::LABELS[$to] ?? $to) . '".');
+        }
+        $extra = $to === Status::COMPLETED ? ", payment_status = 'paid'" : '';
+        $bind = ['id' => $order->id, 'to' => $to, 'from' => $order->status];
+        if ($to === Status::CANCELLED) {
+            $extra = ', cancel_reason = :reason';
+            $bind['reason'] = $reason !== null && trim($reason) !== '' ? mb_substr(trim($reason), 0, 255) : 'Recusado pela loja';
+        }
+        $own = !$db->inTransaction() && $db->beginTransaction();
+        $stmt = $db->prepare("UPDATE orders SET status = :to, {$to}_at = NOW(){$extra} WHERE id = :id AND status = :from");
+        $stmt->execute($bind);
+        if ($stmt->rowCount() !== 1) {
+            if ($own) {
+                $db->rollBack();
+            }
+            throw new OrderError('Este pedido acabou de ser alterado por outra pessoa. Atualize a tela.');
+        }
+        $db->prepare('INSERT INTO order_events (order_id, status, note, user_id) VALUES (:o, :s, :n, :u)')
+            ->execute(['o' => $order->id, 's' => $to, 'n' => $bind['reason'] ?? null, 'u' => $userId]);
+        if ($own) {
+            $db->commit();
+        }
+    }
+
+    /** @param list<object> $orders @return list<object> */
+    private function withItems(array $orders): array
+    {
+        return self::attachItems($this->db(), $orders);
+    }
+
+    /** @param list<object> $orders @return list<object> */
+    public static function attachItems(PDO $db, array $orders): array
+    {
+        if ($orders === []) {
+            return [];
+        }
+        $ids = array_map(static fn(object $o): int => (int)$o->id, $orders);
+        $stmt = $db->prepare('SELECT * FROM order_items WHERE order_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+        $stmt->execute($ids);
+        $items = [];
+        foreach ($stmt->fetchAll() as $i) {
+            $items[(int)$i->order_id][] = $i;
+        }
+        foreach ($orders as $o) {
+            $o->items = $items[(int)$o->id] ?? [];
+        }
+        return $orders;
+    }
+}

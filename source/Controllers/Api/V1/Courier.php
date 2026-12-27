@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Source\Controllers\Api\V1;
+
+use Source\Api\ApiError;
+use Source\Delivery\CourierDesk;
+use Source\Delivery\CourierSignup;
+use Source\Models\User;
+use Source\Orders\Status;
+
+/** Aplicativo do entregador: inscrição, disponibilidade, corridas e ganhos. */
+final class Courier extends Endpoint
+{
+    private function desk(): CourierDesk
+    {
+        $desk = CourierDesk::forUser($this->user()->id);
+        return $desk !== null && $desk->approved() ? $desk : throw new ApiError('courier_not_approved', 'Sua inscrição ainda não foi aprovada.', 403);
+    }
+
+    private static function profile(User $user): array
+    {
+        $signup = new CourierSignup($user->id);
+        $c = $signup->courier();
+        $labels = static fn(array $m): array => array_map(static fn(string $k, string $v): array => ['key' => $k, 'label' => $v], array_keys($m), $m);
+        return ['name' => $user->name, 'status' => $c->status ?? 'none', 'online' => (bool)($c->is_online ?? 0), 'note' => $c->review_note ?? null, 'cities' => $signup->cities(),
+            'signup' => ['vehicle' => $c->vehicle ?? 'moto', 'city' => $c->city ?? null, 'document' => $c->document ?? null, 'birth_date' => $c->birth_date ?? null, 'plate' => $c->plate ?? null,
+                'license_number' => $c->license_number ?? null, 'license_expires_on' => $c->license_expires_on ?? null, 'pix_key' => $c->pix_key ?? null],
+            'documents' => $c ? array_keys($signup->documents((int)$c->id)) : [], 'missing' => $labels($signup->missing($c)), 'applied_at' => self::at($c->applied_at ?? null)];
+    }
+
+    private static function ride(object $o): array
+    {
+        $known = $o->street !== null;
+        return ['id' => $o->uuid, 'number' => (int)$o->number, 'status' => $o->status, 'earning' => cents($o->courier_fee), 'items' => self::items($o),
+            'store' => ['name' => $o->store, 'logo' => $o->store_logo ? asset($o->store_logo) : null, 'phone' => $o->store_phone, 'address' => implode(', ', array_filter([$o->store_street, $o->store_number])), 'district' => $o->store_district, 'city' => $o->store_city, 'state' => $o->store_state],
+            // Nome, telefone e endereço só entre o aceite e a entrega (LGPD): CourierDesk já devolve sem eles fora disso.
+            'customer' => ['name' => $o->customer_name, 'phone' => $o->customer_phone, 'address' => $known ? implode(', ', array_filter([$o->street, $o->address_number, $o->complement])) : null, 'district' => $o->district],
+            'charge' => $known ? ['total' => cents($o->total), 'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null] : null,
+            'notes' => $known ? $o->notes : null, 'completed_at' => self::at($o->completed_at)];
+    }
+
+    public function show(array $data): void
+    {
+        $this->run(fn(): array => self::profile($this->user()));
+    }
+
+    public function signup(array $data): void
+    {
+        $this->run(function (array $in): array {
+            $user = $this->user();
+            (new CourierSignup($user->id))->save(array_map(static fn($v) => is_scalar($v) ? (string)$v : '', $in));
+            return self::profile($user);
+        });
+    }
+
+    public function document(array $data): void
+    {
+        $this->run(function () use ($data): array {
+            $user = $this->user();
+            $this->limit('courier.document', 30, 3600);
+            (new CourierSignup($user->id))->addDocument((string)$data['kind'], $_FILES['file'] ?? []);
+            return self::profile($user);
+        });
+    }
+
+    public function submit(array $data): void
+    {
+        $this->run(function (): array {
+            $user = $this->user();
+            (new CourierSignup($user->id))->submit();
+            return self::profile($user);
+        });
+    }
+
+    public function online(array $data): void
+    {
+        $this->run(function (array $in): array {
+            $on = !empty($in['online']);
+            $this->desk()->setOnline($on);
+            return ['online' => $on];
+        });
+    }
+
+    public function rides(array $data): void
+    {
+        $this->run(function (): array {
+            $desk = $this->desk();
+            return ['online' => (bool)$desk->courier->is_online, 'available' => array_map([self::class, 'ride'], $desk->available()), 'mine' => array_map([self::class, 'ride'], $desk->mine()), 'earnings' => $desk->earnings()];
+        });
+    }
+
+    public function done(array $data): void
+    {
+        $this->run(fn(): array => array_map([self::class, 'ride'], $this->desk()->mine(true)));
+    }
+
+    public function act(array $data): void
+    {
+        $this->run(function () use ($data): array {
+            $desk = $this->desk();
+            $id = (string)$data['id'];
+            switch ((string)$data['action']) {
+                case 'accept':
+                    $desk->accept($id);
+                    return ['status' => Status::READY];
+                case 'refuse':
+                    $desk->refuse($id);
+                    return ['status' => 'refused'];
+                case 'advance':
+                    return ['status' => $desk->advance($id)];
+                default:
+                    throw self::notFound('Ação desconhecida.');
+            }
+        });
+    }
+}
