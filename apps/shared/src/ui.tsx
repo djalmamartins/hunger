@@ -95,20 +95,27 @@ export function IconButton({ name, label, onPress, color, background, size = 44,
  * No iPhone, reescrever o campo a cada letra perde a tecla que chega no meio do caminho. Aqui o texto só volta
  * para o campo quando muda por fora ou por máscara; enquanto a pessoa digita, quem manda é o próprio campo.
  */
-function useFieldText(value: string | undefined, onChangeText?: (text: string) => void): Pick<TextInputProps, 'value' | 'defaultValue' | 'onChangeText'> {
+function useFieldText({ value, onChangeText, onEndEditing }: TextInputProps): Pick<TextInputProps, 'value' | 'defaultValue' | 'onChangeText' | 'onEndEditing'> {
   const [typed, setTyped] = useState(value);
-  const [written, setWritten] = useState(value);
+  const [written, setWritten] = useState({ text: value, pending: false });
   if (value !== typed) {
     setTyped(value);
-    setWritten(value);
+    setWritten({ text: value, pending: true });
   }
-  if (Platform.OS === 'web' || value === undefined) return { value, onChangeText };
+  if (Platform.OS === 'web' || value === undefined) return { value, onChangeText, onEndEditing };
+  const change = (text: string) => {
+    setTyped(text);
+    setWritten((w) => (w.pending ? { ...w, pending: false } : w));
+    onChangeText?.(text);
+  };
   return {
-    defaultValue: written,
-    value: typed === written ? written : undefined,
-    onChangeText: (text) => {
-      setTyped(text);
-      onChangeText?.(text);
+    defaultValue: written.text,
+    value: written.pending ? written.text : undefined,
+    onChangeText: change,
+    // Se alguma tecla não foi avisada, ao sair do campo vale o que está na tela.
+    onEndEditing: (e) => {
+      if (e.nativeEvent.text !== typed) change(e.nativeEvent.text);
+      onEndEditing?.(e);
     },
   };
 }
@@ -116,7 +123,7 @@ function useFieldText(value: string | undefined, onChangeText?: (text: string) =
 export function Field({ label, hint, style, ...props }: TextInputProps & { label: string; hint?: string; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
-  const text = useFieldText(props.value, props.onChangeText);
+  const text = useFieldText(props);
   return (
     <View style={[{ gap: 6 }, style]}>
       <Text size={13} weight="medium">
