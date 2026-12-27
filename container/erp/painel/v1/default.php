@@ -30,5 +30,5 @@ $new = $counts['new'];
 </header>
 <main><?= flash() ?><?php if ($store->status === 'draft'): ?><p class="message warning">Sua loja está em preparação e ainda não aparece para os clientes. Complete os dados, os horários, a área de entrega e o cardápio. A equipe Hunger confere e coloca no ar.</p><?php endif; ?><?= $this->section('content') ?></main>
 </div>
-<script src="<?= asset('painel/painel.js') ?>" defer></script>
+<script src="<?= asset('shared/cep.js') ?>" defer></script><script src="<?= asset('painel/painel.js') ?>" defer></script>
 </body></html>

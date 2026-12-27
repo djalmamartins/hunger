@@ -8,6 +8,7 @@ use PDO;
 use Source\Core\Connect;
 use Source\Platform\Modules;
 use Source\Support\ValidationError;
+use Source\Support\Zipcode;
 
 /**
  * Cidades atendidas: as que têm pelo menos uma loja publicada com entrega ligada.
@@ -22,10 +23,10 @@ final class Cities
         $this->db = $pdo ?? Connect::getInstance();
     }
 
-    /** @return list<object{city:string,state:string}> */
+    /** @return list<object{city:string,state:string,stores:int}> */
     public function served(): array
     {
-        return $this->db->query("SELECT MIN(s.city) AS city, s.state FROM stores s JOIN tenants t ON t.id = s.tenant_id AND t.status IN ('trial', 'active')
+        return $this->db->query("SELECT MIN(s.city) AS city, s.state, COUNT(*) AS stores FROM stores s JOIN tenants t ON t.id = s.tenant_id AND t.status IN ('trial', 'active')
             WHERE s.status = 'active' AND " . Modules::sql('entrega', 's.tenant_id') . ' = 1 GROUP BY s.city, s.state ORDER BY city')->fetchAll();
     }
 
@@ -43,6 +44,59 @@ final class Cities
     public function require(string $city, string $state): object
     {
         return $this->match($city, $state) ?? throw new ValidationError('O Hunger ainda não chegou em ' . trim($city) . '/' . strtoupper(trim($state)) . '. Por enquanto, não dá para cadastrar um endereço nesta cidade.');
+    }
+
+    /** Endereço do CEP e se a cidade é atendida; o nome da cidade vem como está nas lojas. Mesmo retorno de Zipcode::find. */
+    public function address(string $zipcode): ?array
+    {
+        $found = Zipcode::find(digits($zipcode));
+        if ($found === null || !$found['found']) {
+            return $found;
+        }
+        $served = $this->match($found['city'], $found['state']);
+        return ['city' => $served->city ?? $found['city'], 'served' => $served !== null] + $found;
+    }
+
+    /** Bairro de mesmo nome existe em várias cidades ("Centro"): endereço de outra cidade não vale para a loja. */
+    public static function requireDelivery(object $store, string $city, string $state): void
+    {
+        if (!self::same($city, $store->city) || !self::same($state, $store->state)) {
+            throw new ValidationError('Esta loja fica em ' . $store->city . ' e não entrega em ' . mb_substr(trim($city), 0, 60) . '.');
+        }
+    }
+
+    /**
+     * Cidade de uma loja, com o nome oficial do CEP: escrita de outro jeito, ninguém da cidade conseguiria cadastrar endereço.
+     * Sem resposta do serviço de CEP, vale o que foi digitado.
+     *
+     * @return array{city:string,state:string,zipcode:?string}
+     */
+    public static function ofStore(array $d, ?object $before = null): array
+    {
+        $city = mb_substr(trim((string)($d['city'] ?? '')), 0, 80);
+        $state = strtoupper(trim((string)($d['state'] ?? '')));
+        $zipcode = digits($d['zipcode'] ?? '');
+        if ($zipcode !== '' && strlen($zipcode) !== 8) {
+            throw new ValidationError('Confira o CEP: são 8 números.');
+        }
+        $moved = $before === null || $city !== $before->city || $state !== $before->state;
+        if ($zipcode === '' && $moved) {
+            throw new ValidationError($before === null ? 'Informe o CEP da loja.' : 'Para mudar a cidade, informe o CEP da loja.');
+        }
+        if ($zipcode !== '' && ($moved || $zipcode !== (string)$before->zipcode)) {
+            $found = Zipcode::find($zipcode);
+            if ($found !== null && !$found['found']) {
+                throw new ValidationError('Não encontramos este CEP. Confira os números.');
+            }
+            [$city, $state] = [$found['city'] ?? $city, $found['state'] ?? $state];
+        }
+        if ($city === '') {
+            throw new ValidationError('Informe a cidade.');
+        }
+        if (preg_match('/^[A-Z]{2}$/', $state) !== 1) {
+            throw new ValidationError('Informe o estado com duas letras, por exemplo MG.');
+        }
+        return ['city' => $city, 'state' => $state, 'zipcode' => $zipcode ?: null];
     }
 
     public static function same(string $a, string $b): bool

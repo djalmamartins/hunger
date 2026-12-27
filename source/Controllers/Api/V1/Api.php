@@ -8,7 +8,6 @@ use Source\Api\ApiError;
 use Source\Catalog\Cities;
 use Source\Catalog\Stores;
 use Source\Orders\Status;
-use Source\Support\Zipcode;
 
 /** Vitrine da API, sem login. Valores em centavos. Conta, pedidos e entregas ficam em Account, Customer e Courier. */
 final class Api extends Endpoint
@@ -29,12 +28,11 @@ final class Api extends Endpoint
     {
         $this->run(function () use ($data): array {
             $this->limit('zipcode', 30, 600);
-            $found = Zipcode::find(digits((string)$data['zipcode'])) ?? throw new ApiError('zipcode_unavailable', 'A busca de CEP não respondeu agora.', 503);
+            $found = (new Cities())->address((string)$data['zipcode']) ?? throw new ApiError('zipcode_unavailable', 'A busca de CEP não respondeu agora.', 503);
             if (!$found['found']) {
                 throw self::notFound('Não encontramos este CEP. Confira os números.');
             }
-            $served = (new Cities())->match($found['city'], $found['state']);
-            return ['street' => $found['street'], 'district' => $found['district'], 'city' => $served->city ?? $found['city'], 'state' => $found['state'], 'served' => $served !== null];
+            return ['street' => $found['street'], 'district' => $found['district'], 'city' => $found['city'], 'state' => $found['state'], 'served' => $found['served']];
         });
     }
 

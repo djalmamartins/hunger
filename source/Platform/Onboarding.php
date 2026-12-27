@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Platform;
 
 use PDO;
+use Source\Catalog\Cities;
 use Source\Core\Connect;
 use Source\Models\User;
 use Source\Services\AccessLinks;
@@ -31,11 +32,7 @@ final class Onboarding
     public function create(array $d, ?object $tenant = null, int $leadId = 0): array
     {
         $name = self::text($d, 'name', 160, 'Informe o nome da loja.');
-        $city = self::text($d, 'city', 80, 'Informe a cidade.');
-        $state = strtoupper((string)self::text($d, 'state', 2, 'Informe o estado.'));
-        if (preg_match('/^[A-Z]{2}$/', $state) !== 1) {
-            throw new ValidationError('Informe o estado com duas letras, por exemplo MG.');
-        }
+        $place = Cities::ofStore($d);
         $kind = ($d['kind'] ?? '') === 'market' ? 'market' : 'restaurant';
         $cuisine = $this->db->prepare('SELECT id FROM cuisines WHERE id = :c');
         $cuisine->execute(['c' => (int)($d['cuisine_id'] ?? 0)]);
@@ -52,7 +49,7 @@ final class Onboarding
             $uuid = $this->uuid();
             $storeId = $this->insert('stores', ['uuid' => $uuid, 'tenant_id' => $tenantId, 'slug' => $this->slug('stores', (string)$name), 'name' => $name, 'kind' => $kind,
                 'cuisine_id' => (int)$cuisine->fetchColumn() ?: null, 'phone' => self::phone($d['phone'] ?? ''), 'street' => self::text($d, 'street', 160), 'number' => self::text($d, 'number', 20),
-                'district' => self::text($d, 'district', 80), 'city' => $city, 'state' => $state, 'zipcode' => strlen(digits($d['zipcode'] ?? '')) === 8 ? digits($d['zipcode']) : null, 'status' => 'draft']);
+                'district' => self::text($d, 'district', 80), 'status' => 'draft'] + $place);
             Audit::record('create', 'stores', $storeId, null, ['name' => $name, 'status' => 'draft']);
             if ($tenant === null) {
                 $access = $this->grant($tenantId, null, 'dono', (string)($d['owner_name'] ?? ''), (string)($d['owner_email'] ?? ''), (string)($d['owner_phone'] ?? ''));
