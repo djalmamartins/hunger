@@ -39,7 +39,7 @@ export default function Profile() {
         <Row icon="trash" label="Excluir minha conta" danger onPress={() => router.push('/close-account')} />
       </View>
       <Button label="Sair" kind="quiet" icon="logout" onPress={leave} />
-      <Text size={12} soft center>Hunger Entregador {Constants.expoConfig?.version}</Text>
+      <Text size={12} soft center>Hunger Entregador {Constants.expoConfig?.version}{'\n'}A voz “Hunger” é gerada por computador.</Text>
     </Screen>
   );
 }

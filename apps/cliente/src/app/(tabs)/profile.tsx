@@ -43,7 +43,7 @@ export default function Profile() {
           </>
         ) : null}
       </View>
-      <Text size={12} soft center>Hunger {Constants.expoConfig?.version}</Text>
+      <Text size={12} soft center>Hunger {Constants.expoConfig?.version}{'\n'}A voz “Hunger” é gerada por computador.</Text>
     </Screen>
   );
 }
