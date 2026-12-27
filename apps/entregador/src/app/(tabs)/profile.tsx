@@ -1,0 +1,45 @@
+import { baseUrl, Button, phoneMask, Row, Screen, Text, useConfirm, useSession } from '@hunger/shared';
+import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
+import { Linking, View } from 'react-native';
+
+import { useCourier } from '@/courier';
+import { useDesk } from '@/desk';
+
+const VEHICLE: Record<string, string> = { moto: 'Moto', bicicleta: 'Bicicleta', carro: 'Carro' };
+
+export default function Profile() {
+  const router = useRouter();
+  const confirm = useConfirm();
+  const { account, signOut } = useSession();
+  const { profile } = useCourier();
+  const { desk } = useDesk();
+  const leave = async () => {
+    if (desk?.mine.length && !(await confirm({ title: 'Sair com entrega em andamento?', text: 'A entrega continua com você. Entre de novo para concluir.', confirm: 'Sair mesmo assim', danger: true }))) return;
+    signOut();
+  };
+  if (!account || !profile) return null;
+  const s = profile.signup;
+  return (
+    <Screen bottomInset={false}>
+      <Text size={22} weight="bold" accessibilityRole="header">Perfil</Text>
+      <View>
+        <Row label="Nome" value={account.name} />
+        <Row label="E-mail" value={account.email} />
+        {account.phone ? <Row label="Celular" value={phoneMask(account.phone)} /> : null}
+        <Row label="Cidade" value={s.city ?? 'Não informada'} />
+        <Row label="Veículo" value={[VEHICLE[s.vehicle] ?? s.vehicle, s.plate].filter(Boolean).join(' · ')} />
+        {s.pix_key ? <Row label="Chave Pix" value={s.pix_key} /> : null}
+        <Row label="Cadastro" value="Aprovado" />
+      </View>
+      <Text size={13} soft>Para mudar cidade, veículo ou documentos, fale com a equipe do Hunger.</Text>
+      <View>
+        <Row icon="orders" label="Termos de uso" onPress={() => Linking.openURL(`${baseUrl}/termos`)} />
+        <Row icon="help" label="Política de privacidade" onPress={() => Linking.openURL(`${baseUrl}/privacidade`)} />
+        <Row icon="trash" label="Excluir minha conta" danger onPress={() => router.push('/close-account')} />
+      </View>
+      <Button label="Sair" kind="quiet" icon="logout" onPress={leave} />
+      <Text size={12} soft center>Hunger Entregador {Constants.expoConfig?.version}</Text>
+    </Screen>
+  );
+}

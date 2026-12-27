@@ -50,7 +50,7 @@ Situação em 27/12/2026. "Base" diz de onde o módulo pode ser aproveitado.
 
 | Módulo | O que faz |
 |---|---|
-| Aplicativos nativos | Cliente e entregador em Expo (React Native), como no Connect, usando a mesma API |
+| Publicar os aplicativos | Cliente e entregador já existem em `apps/` (Expo, React Native). Faltam contas da Apple e do Google, domínio com HTTPS, avisos com o app fechado, mapa ao vivo e pagamento no app |
 | Hunger+ | Assinatura com vantagens |
 | Fidelidade e carteira | Pontos, crédito, indicação |
 | Estoque | Ficha técnica, baixa por pedido, lista de compras |
