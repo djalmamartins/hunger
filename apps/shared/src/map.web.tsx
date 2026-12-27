@@ -6,7 +6,7 @@ export type Pin = { id: string; point: Point; icon: IconName; label: string; dar
 /** Na web não há mapa: a versão web serve só para testes. */
 export const hasMaps = false;
 
-export function LiveMap({ pins }: { pins: Pin[]; me?: boolean; height?: number }) {
+export function LiveMap({ pins }: { pins: Pin[]; also?: Point | null; me?: boolean; height?: number }) {
   return <Text soft>Mapa: {pins.map((p) => p.label).join(', ')}</Text>;
 }
 

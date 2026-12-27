@@ -12,3 +12,10 @@ export function distanceText(meters: number): string {
   if (meters < 975) return `${Math.max(50, Math.round(meters / 50) * 50)} m`;
   return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
 }
+
+/** Região que mostra todos os pontos com folga, sem aproximar tanto que as ruas em volta sumam. */
+export function regionFor(points: Point[], min = 0.006) {
+  const [lats, lngs] = [points.map((p) => p.lat), points.map((p) => p.lng)];
+  const [top, bottom, right, left] = [Math.max(...lats), Math.min(...lats), Math.max(...lngs), Math.min(...lngs)];
+  return { latitude: (top + bottom) / 2, longitude: (left + right) / 2, latitudeDelta: Math.max(min, (top - bottom) * 1.6), longitudeDelta: Math.max(min, (right - left) * 1.6) };
+}
