@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { alertFor, compare, nearAlert } from '../../cliente/src/order-alerts-rules.ts';
 import type { Status } from '../../cliente/src/types.ts';
-import { distanceText } from '../src/geo.ts';
+import { distanceText, regionFor } from '../src/geo.ts';
 
 const order = (status: Status, type: 'delivery' | 'pickup' = 'delivery', id = 'a') => ({ id, number: 1, status, type, store: { slug: 's', name: 'Burger', logo: null, phone: null }, cancel_reason: null });
 
@@ -61,4 +61,10 @@ test('avisa que o entregador está perto só a partir da distância combinada e 
 
 test('distância em texto', () => {
   assert.deepEqual([12, 430, 974, 980, 1240].map(distanceText), ['50 m', '450 m', '950 m', '1,0 km', '1,2 km']);
+});
+
+test('o mapa mostra todos os pontos e não aproxima demais quando estão juntos', () => {
+  const far = regionFor([{ lat: -20.6, lng: -43.8 }, { lat: -20.7, lng: -43.7 }]);
+  assert.ok(far.latitudeDelta > 0.1 && far.longitudeDelta > 0.1);
+  assert.equal(regionFor([{ lat: -20.66, lng: -43.786 }, { lat: -20.6601, lng: -43.786 }]).latitudeDelta, 0.006);
 });

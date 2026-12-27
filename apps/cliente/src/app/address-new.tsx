@@ -99,6 +99,9 @@ export default function AddressForm() {
       const served = await api<City[]>('/cities');
       setCities(served);
       setProblem(null);
+      // CEP que não foi conferido pode ser de outra cidade: não é salvo.
+      asked.current = '';
+      setForm((f) => ({ ...f, zipcode: '' }));
       if (served.length === 1) setForm((f) => ({ ...f, ...served[0] }));
     });
 

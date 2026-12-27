@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker, type Region } from 'react-native-maps';
 
-import type { Point } from './geo';
+import { regionFor, type Point } from './geo';
 import { Icon } from './icon';
 import type { IconName } from './icon-paths';
 import { brand } from './theme';
@@ -15,22 +15,22 @@ export const hasMaps = true;
 const near = ({ lat, lng }: Point, delta = 0.008): Region => ({ latitude: lat, longitude: lng, latitudeDelta: delta, longitudeDelta: delta });
 const place = ({ lat, lng }: Point) => ({ latitude: lat, longitude: lng });
 
-/** Mapa que acompanha os pontos. Se a pessoa arrasta, ele para de se mexer sozinho até ela tocar em centralizar. */
-export function LiveMap({ pins, me = false, height = 280 }: { pins: Pin[]; me?: boolean; height?: number }) {
+/** Mapa que acompanha os pontos; `also` entra no enquadramento sem ganhar pino. Se a pessoa arrasta, ele para de se mexer sozinho até ela tocar em centralizar. */
+export function LiveMap({ pins, also, me = false, height = 280 }: { pins: Pin[]; also?: Point | null; me?: boolean; height?: number }) {
   const map = useRef<MapView>(null);
   const [free, setFree] = useState(false);
   const [ready, setReady] = useState(false);
-  const where = pins.map((p) => `${p.point.lat},${p.point.lng}`).join(';');
+  const points = [...pins.map((p) => p.point), ...(also ? [also] : [])];
+  const where = points.map((p) => `${p.lat},${p.lng}`).join(';');
   useEffect(() => {
     if (!ready || free || !pins.length) return;
-    if (pins.length === 1) map.current?.animateToRegion(near(pins[0].point));
-    else map.current?.fitToCoordinates(pins.map((p) => place(p.point)), { edgePadding: { top: 60, right: 50, bottom: 40, left: 50 }, animated: true });
+    map.current?.animateToRegion(regionFor(points));
     // Só quando algum ponto muda de lugar: a lista é refeita a cada leitura.
   }, [where, free, ready]);
   if (!pins.length) return null;
   return (
     <View style={[styles.frame, { height }]}>
-      <MapView ref={map} style={StyleSheet.absoluteFill} initialRegion={near(pins[0].point, 0.02)} onMapReady={() => setReady(true)} onPanDrag={() => free || setFree(true)} showsUserLocation={me} showsPointsOfInterests={false} toolbarEnabled={false} rotateEnabled={false} pitchEnabled={false}>
+      <MapView ref={map} style={StyleSheet.absoluteFill} initialRegion={regionFor(points)} onMapReady={() => setReady(true)} onPanDrag={() => free || setFree(true)} showsUserLocation={me} showsPointsOfInterests={false} toolbarEnabled={false} rotateEnabled={false} pitchEnabled={false}>
         {pins.map((p) => (
           <Marker key={p.id} coordinate={place(p.point)} anchor={{ x: 0.5, y: 0.5 }} title={p.label} accessibilityLabel={p.label}>
             <View style={[styles.pin, p.dark ? { backgroundColor: brand.graphite } : null]}><Icon name={p.icon} size={20} color={p.dark ? brand.yellow : brand.graphite} /></View>
