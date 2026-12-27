@@ -6,7 +6,9 @@ namespace Tests\integration;
 
 use PHPUnit\Framework\TestCase;
 use Source\Api\TokenAuth;
+use Source\Catalog\Cities;
 use Source\Controllers\Api\V1\Account;
+use Source\Controllers\Api\V1\Api;
 use Source\Controllers\Api\V1\Courier;
 use Source\Controllers\Api\V1\Customer;
 use Source\Controllers\Api\V1\Endpoint;
@@ -15,6 +17,7 @@ use Source\Delivery\CourierSignup;
 use Source\Models\User;
 use Source\Services\SessionRevocation;
 use Source\Support\ValidationError;
+use Source\Support\Zipcode;
 
 /** API dos aplicativos: token, pedido do próprio cliente, inscrição do entregador e exclusão de conta. */
 final class ApiTest extends TestCase
@@ -37,6 +40,7 @@ final class ApiTest extends TestCase
     protected function tearDown(): void
     {
         Endpoint::$body = null;
+        Zipcode::$fetch = null;
         unset($_SERVER['HTTP_AUTHORIZATION']);
     }
 
@@ -123,6 +127,111 @@ final class ApiTest extends TestCase
         self::assertSame(422, $this->call(Customer::class, 'cancel', [], ['id' => $id])[0]);
         Connect::getInstance()->exec("UPDATE orders SET status = 'new'");
         self::assertSame('cancelled', $this->call(Customer::class, 'cancel', [], ['id' => $id])[1]['data']['status']);
+    }
+
+    public function testAddressIsEditedOnlyByItsOwnerAndDoesNotTouchOldOrders(): void
+    {
+        $address = ['street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'LAFAIETE', 'state' => 'mg', 'lat' => -20.660123, 'lng' => -43.786];
+        $this->register();
+        [$status, $r] = $this->call(Customer::class, 'addAddress', $address);
+        self::assertSame(201, $status, json_encode($r));
+        self::assertSame(['lat' => -20.660123, 'lng' => -43.786], $r['data'][0]['point']);
+        $id = $r['data'][0]['id'];
+        $this->call(Customer::class, 'place', $this->order());
+
+        $edited = $this->call(Customer::class, 'editAddress', ['number' => '20', 'label' => 'Trabalho', 'lat' => 95, 'lng' => 0] + $address, ['id' => $id]);
+        self::assertSame(200, $edited[0]);
+        self::assertCount(1, $edited[1]['data']);
+        self::assertSame(['20', 'Trabalho', 'MG', null], [$edited[1]['data'][0]['number'], $edited[1]['data'][0]['label'], $edited[1]['data'][0]['state'], $edited[1]['data'][0]['point']]);
+        self::assertSame(422, $this->call(Customer::class, 'editAddress', ['street' => ''] + $address, ['id' => $id])[0]);
+        self::assertSame('1', Connect::getInstance()->query('SELECT address_number FROM orders')->fetchColumn());
+
+        $this->signIn(6);
+        self::assertSame(404, $this->call(Customer::class, 'editAddress', $address, ['id' => $id])[0]);
+    }
+
+    public function testZipcodeFillsTheAddressAndTellsWhetherTheCityIsServed(): void
+    {
+        $answers = [];
+        Zipcode::$fetch = static function (string $url) use (&$answers): ?array {
+            return str_contains($url, 'viacep') ? $answers[0] : $answers[1];
+        };
+        $look = fn(string $zip = '36400-000'): array => $this->call(Api::class, 'zipcode', [], ['zipcode' => $zip]);
+
+        $answers = [[200, '{"logradouro":"Rua Tiradentes","bairro":"Centro","localidade":"Lafaiete","uf":"MG"}'], null];
+        self::assertSame([200, ['street' => 'Rua Tiradentes', 'district' => 'Centro', 'city' => 'Lafaiete', 'state' => 'MG', 'served' => true]], [($r = $look())[0], $r[1]['data']]);
+        // ViaCEP fora do ar: a BrasilAPI responde. Cidade sem loja publicada não é atendida.
+        $answers = [null, [200, '{"street":null,"neighborhood":null,"city":"Ouro Preto","state":"MG"}']];
+        self::assertSame(['street' => '', 'district' => '', 'city' => 'Ouro Preto', 'state' => 'MG', 'served' => false], $look()[1]['data']);
+        $answers = [[200, '{"erro":"true"}'], [404, '{}']];
+        self::assertSame(404, $look()[0]);
+        $answers = [null, null];
+        self::assertSame([503, 'zipcode_unavailable'], [($r = $look())[0], $r[1]['error']['code']]);
+        self::assertSame(404, $look('123')[0]);
+    }
+
+    public function testAddressAndOrderAreRefusedOutsideServedCities(): void
+    {
+        $address = ['street' => 'Rua A', 'number' => '1', 'district' => 'Centro', 'city' => 'Lafaiete', 'state' => 'MG'];
+        $this->register();
+        self::assertContains(['city' => 'Lafaiete', 'state' => 'MG'], $this->call(Api::class, 'cities')[1]['data']);
+        [$status, $r] = $this->call(Customer::class, 'addAddress', ['city' => 'Ouro Preto'] + $address);
+        self::assertSame(422, $status);
+        self::assertStringContainsString('ainda não chegou em Ouro Preto/MG', $r['error']['message']);
+        // Mesmo nome de cidade em outro estado não vale.
+        self::assertSame(422, $this->call(Customer::class, 'addAddress', ['state' => 'SP'] + $address)[0]);
+        $id = $this->call(Customer::class, 'addAddress', $address)[1]['data'][0]['id'];
+        self::assertSame(422, $this->call(Customer::class, 'editAddress', ['city' => 'Ouro Preto'] + $address, ['id' => $id])[0]);
+
+        self::assertSame(422, $this->call(Customer::class, 'place', ['city' => 'Ouro Preto', 'state' => 'MG'] + $this->order())[0]);
+        self::assertSame(201, $this->call(Customer::class, 'place', ['city' => 'Lafaiete', 'state' => 'MG'] + $this->order())[0]);
+
+        // A cidade fecha quando a última loja sai do ar.
+        Connect::getInstance()->beginTransaction();
+        Connect::getInstance()->exec("UPDATE stores SET status = 'inactive'");
+        self::assertSame([], (new Cities())->served());
+        Connect::getInstance()->rollBack();
+    }
+
+    public function testCourierPositionExistsOnlyDuringTheDeliveryAndOnlyForThatCustomer(): void
+    {
+        $db = Connect::getInstance();
+        $here = ['lat' => -20.661, 'lng' => -43.787, 'accuracy' => 12.4];
+        $this->register();
+        $id = $this->call(Customer::class, 'place', $this->order(['lat' => '-20.660123', 'lng' => '-43.786']))[1]['data']['id'];
+        $customer = $_SERVER['HTTP_AUTHORIZATION'];
+        $db->exec("UPDATE orders SET status = 'ready', courier_called_at = NOW()");
+
+        $this->signIn(4);
+        $courier = $_SERVER['HTTP_AUTHORIZATION'];
+        self::assertNull($this->call(Courier::class, 'rides')[1]['data']['available'][0]['customer']['point'], 'antes do aceite o ponto não aparece');
+        $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'accept']);
+        self::assertSame(['lat' => -20.660123, 'lng' => -43.786], $this->call(Courier::class, 'rides')[1]['data']['mine'][0]['customer']['point']);
+        self::assertSame(422, $this->call(Courier::class, 'position', $here)[0], 'indo para a loja não compartilha');
+        $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'advance']);
+        self::assertSame(422, $this->call(Courier::class, 'position', ['lat' => 'x', 'lng' => 1])[0]);
+        self::assertSame(200, $this->call(Courier::class, 'position', $here)[0]);
+        self::assertSame(200, $this->call(Courier::class, 'position', $here)[0], 'parado no mesmo lugar também vale');
+
+        $_SERVER['HTTP_AUTHORIZATION'] = $customer;
+        $tracking = $this->call(Customer::class, 'show', [], ['id' => $id])[1]['data']['tracking'];
+        self::assertSame([-20.661, -43.787, 12], [$tracking['courier']['lat'], $tracking['courier']['lng'], $tracking['courier']['accuracy']]);
+        self::assertSame(500, $tracking['near_meters']);
+        self::assertSame(-20.660123, $tracking['destination']['lat']);
+        $db->exec('UPDATE courier_positions SET recorded_at = NOW() - INTERVAL 10 MINUTE');
+        self::assertNull($this->call(Customer::class, 'show', [], ['id' => $id])[1]['data']['tracking']['courier'], 'posição velha não aparece');
+
+        $this->signIn(6);
+        self::assertSame(404, $this->call(Customer::class, 'show', [], ['id' => $id])[0]);
+
+        $_SERVER['HTTP_AUTHORIZATION'] = $courier;
+        $this->call(Courier::class, 'position', $here);
+        $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'advance']);
+        self::assertSame(0, (int)$db->query('SELECT COUNT(*) FROM courier_positions')->fetchColumn(), 'some depois da entrega');
+        self::assertSame(422, $this->call(Courier::class, 'position', $here)[0]);
+        self::assertNull($this->call(Courier::class, 'done')[1]['data'][0]['customer']['point']);
+        $_SERVER['HTTP_AUTHORIZATION'] = $customer;
+        self::assertNull($this->call(Customer::class, 'show', [], ['id' => $id])[1]['data']['tracking']);
     }
 
     private function photo(): array

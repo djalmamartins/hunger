@@ -1,8 +1,11 @@
 export * from './account-screens';
 export * from './api';
 export * from './format';
+export * from './geo';
 export * from './icon';
 export type { IconName } from './icon-paths';
+export * from './map';
+export * from './place';
 export * from './root';
 export * from './session';
 export * from './storage';

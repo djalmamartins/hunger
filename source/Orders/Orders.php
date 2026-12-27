@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Orders;
 
 use PDO;
+use Source\Delivery\Tracking;
 use Source\Tenancy\TenantRepository;
 
 /** Pedidos da loja em uso no painel. Toda consulta leva tenant_id e store_id da sessão. */
@@ -130,6 +131,9 @@ final class Orders extends TenantRepository
         }
         $db->prepare('INSERT INTO order_events (order_id, status, note, user_id) VALUES (:o, :s, :n, :u)')
             ->execute(['o' => $order->id, 's' => $to, 'n' => $bind['reason'] ?? null, 'u' => $userId]);
+        if ($order->status === Status::DELIVERING && $order->courier_id !== null) {
+            (new Tracking($db))->forget((int)$order->courier_id);
+        }
         if ($own) {
             $db->commit();
         }

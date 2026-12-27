@@ -1,3 +1,5 @@
+import type { Point } from '@hunger/shared';
+
 export type CourierStatus = 'none' | 'draft' | 'pending' | 'approved' | 'rejected' | 'blocked';
 export type DocumentKind = 'selfie' | 'license' | 'vehicle';
 export type Profile = {
@@ -9,7 +11,7 @@ export type Ride = {
   id: string; number: number; status: 'ready' | 'delivering' | 'completed'; earning: number;
   items: { name: string; options: string | null; quantity: number }[];
   store: { name: string; logo: string | null; phone: string | null; address: string; district: string | null; city: string; state: string };
-  customer: { name: string; phone: string | null; address: string | null; district: string | null };
+  customer: { name: string; phone: string | null; address: string | null; district: string | null; point: Point | null };
   charge: { total: number; payment: string; change_for: number | null } | null; notes: string | null; completed_at: string | null;
 };
 export type Earnings = { today: number; today_cents: number; total: number; week: { day: string; cents: number; n: number }[] };

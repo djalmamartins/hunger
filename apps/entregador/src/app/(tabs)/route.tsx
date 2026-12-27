@@ -5,6 +5,8 @@ import { View } from 'react-native';
 import { useCourier } from '@/courier';
 import { useDesk } from '@/desk';
 import { openGoogleMaps, openWaze, Route } from '@/ride-card';
+import { RideMap } from '@/ride-map';
+import { SharingCard } from '@/sharing';
 
 export default function RouteScreen() {
   const theme = useTheme();
@@ -18,6 +20,8 @@ export default function RouteScreen() {
       {rides.map((r) => (
         <View key={r.id} style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 18, padding: 15, gap: 14 }}>
           <Text size={16.5} weight="semibold">#{r.number} · {r.status === 'ready' ? 'Ir até a loja' : 'Ir até o cliente'}</Text>
+          <RideMap ride={r} />
+          <SharingCard delivering={r.status === 'delivering'} />
           <Route ride={r} />
           <View style={{ flexDirection: 'row', gap: 11 }}>
             <Button label="Google Maps" onPress={() => openGoogleMaps(r, profile?.signup.vehicle)} style={{ flex: 1 }} />

@@ -58,7 +58,7 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
     if (busy) return;
     const body = {
       store: cart.store.slug, items: toItems(cart), type, coupon, notes, customer_name: name, customer_phone: phone, payment_method: payment, change_for: payment === 'cash' ? change : '',
-      ...(type === 'delivery' && current ? { street: current.street, address_number: current.number, complement: current.complement ?? '', district: current.district, zipcode: current.zipcode ?? '' } : {}),
+      ...(type === 'delivery' && current ? { street: current.street, address_number: current.number, complement: current.complement ?? '', district: current.district, zipcode: current.zipcode ?? '', city: current.city, state: current.state, ...current.point } : {}),
     };
     // A mesma chave acompanha o mesmo pedido: se a internet cair no meio, tentar de novo não cria outro.
     const text = JSON.stringify(body);

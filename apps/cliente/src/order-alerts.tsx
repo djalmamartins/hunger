@@ -1,15 +1,18 @@
-import { api, brand, Icon, readJson, Text, useSession, useTheme, writeJson, type IconName } from '@hunger/shared';
+import { api, brand, findPlace, Icon, readJson, Text, useSession, useTheme, writeJson, type IconName } from '@hunger/shared';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { usePathname, useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, AppState, Pressable, StyleSheet, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alertFor, compare, type Alert, type Known } from './order-alerts-rules';
+import { alertFor, compare, nearAlert, type Alert, type Known } from './order-alerts-rules';
 import { isOpen } from './parts';
+import { addressText } from './tracker';
 import type { Order } from './types';
 
 const STORED = 'hunger.orders.seen';
+/** Pedidos em que já avisamos que o entregador está perto. */
+const NEAR = 'hunger.orders.near';
 /** Com pedido em andamento, confere no mesmo ritmo da tela de acompanhamento; sem pedido, só de vez em quando. */
 const ACTIVE = 8000;
 const IDLE = 60_000;
@@ -31,13 +34,15 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
   const { account } = useSession();
   const [queue, setQueue] = useState<Alert[]>([]);
   const known = useRef<Known | null>(null);
+  const near = useRef<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const signedIn = account !== null;
   /** Refaz a conferência agora, quando um pedido acaba de mudar por aqui. */
   const wake = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    readJson<Known>(STORED).then((saved) => {
+    Promise.all([readJson<Known>(STORED), readJson<string[]>(NEAR)]).then(([saved, warned]) => {
+      near.current = [...near.current, ...(warned ?? [])];
       // Um pedido pode ter sido feito antes de a leitura terminar.
       known.current = { ...saved, ...known.current };
       setLoaded(true);
@@ -49,6 +54,18 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
     writeJson(STORED, next);
   }, []);
 
+  const checkNear = useCallback(async (order: Order) => {
+    if (!order.tracking?.courier || near.current.includes(order.id)) return;
+    const text = addressText(order);
+    const home = order.tracking.destination ?? (text ? await findPlace(text) : null);
+    const alert = home && nearAlert(order, order.tracking, home);
+    // A tela do pedido e a conferência geral leem em paralelo: quem chega depois da busca confere de novo.
+    if (!alert || near.current.includes(order.id)) return;
+    near.current = [order.id, ...near.current].slice(0, 20);
+    writeJson(NEAR, near.current);
+    setQueue((q) => [...q, alert]);
+  }, []);
+
   const receive = useCallback((orders: Order[], whole: boolean) => {
     if (!known.current) return;
     const { known: next, alerts } = compare(known.current, orders);
@@ -56,7 +73,8 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
     save(whole ? Object.fromEntries(orders.map((o) => [o.id, next[o.id]])) : next);
     // Etapa nova do mesmo pedido substitui a que ainda esperava na fila; a que está na tela termina.
     if (alerts.length) setQueue((q) => [...q.filter((a, i) => i === 0 || !alerts.some((n) => n.order === a.order)), ...alerts]);
-  }, [save]);
+    orders.forEach(checkNear);
+  }, [save, checkNear]);
 
   const follow = useCallback((order: Order) => receive([order], false), [receive]);
   const record = useCallback((order: Order, announce = false) => {
@@ -109,7 +127,7 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
     <Context.Provider value={value}>
       {children}
       <Sounds alert={alert} />
-      {alert ? alert.kind === 'thumb' ? <Thumb key={`${alert.order}.${alert.status}`} alert={alert} onDone={done} /> : <Banner key={`${alert.order}.${alert.status}`} alert={alert} onDone={done} /> : null}
+      {alert ? alert.kind === 'thumb' ? <Thumb key={`${alert.order}.${alert.title}`} alert={alert} onDone={done} /> : <Banner key={`${alert.order}.${alert.title}`} alert={alert} onDone={done} /> : null}
     </Context.Provider>
   );
 }

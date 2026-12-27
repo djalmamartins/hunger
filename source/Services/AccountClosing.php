@@ -45,7 +45,7 @@ final class AccountClosing
             $run('DELETE FROM user_recovery_codes WHERE user_id = ?');
             $run('DELETE FROM courier_documents WHERE courier_id IN (SELECT id FROM couriers WHERE user_id = ?)');
             $run("UPDATE couriers SET status = 'blocked', is_online = 0, city = NULL, document = NULL, birth_date = NULL, plate = NULL, license_number = NULL, license_expires_on = NULL, pix_key = NULL, review_note = 'Conta excluída pelo entregador' WHERE user_id = ?");
-            $run("UPDATE orders SET customer_name = 'Conta excluída', customer_phone = NULL, street = NULL, address_number = NULL, complement = NULL, zipcode = NULL, notes = NULL WHERE user_id = ?");
+            $run("UPDATE orders SET customer_name = 'Conta excluída', customer_phone = NULL, street = NULL, address_number = NULL, complement = NULL, zipcode = NULL, lat = NULL, lng = NULL, notes = NULL WHERE user_id = ?");
             $run("UPDATE users SET name = 'Conta excluída', email = CONCAT('excluida-', uuid, '@hunger.invalid'), phone = NULL, password = '', status = 'closed' WHERE id = ?");
             $db->commit();
         } catch (\Throwable $error) {

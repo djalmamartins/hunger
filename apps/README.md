@@ -44,6 +44,19 @@ As regras da API são testadas no projeto principal, em `tests/integration/ApiTe
 
 O hambúrguer leva uma mordida e vira o "u" da logo (`shared/src/opening.tsx`). Para mudar o desenho ou os tempos, edite `scripts/opening.mjs` e rode `node scripts/opening.mjs`. O fundo (#171717) e o primeiro quadro são iguais aos do `splash.png` dos dois aplicativos. A origem do som está em `shared/assets/CREDITS.md`.
 
+## CEP e cidades atendidas
+
+- O cadastro de endereço começa pelo CEP. Quem consulta é o servidor (`source/Support/Zipcode.php`): ViaCEP e, se ele não responder, BrasilAPI. Os dois são gratuitos, sem chave, e não aceitam consulta em massa.
+- Cidade atendida é a que tem loja publicada com entrega ligada (`source/Catalog/Cities.php`). A API recusa endereço de outra cidade. O nome da cidade na loja precisa ser o mesmo do CEP.
+- Se a busca não ajudar, a pessoa escolhe a cidade numa lista só com as atendidas.
+
+## Mapa e posição do entregador
+
+- O mapa é o do aparelho: Apple Maps no iPhone e Google Maps no Android. No Expo Go não precisa de chave. Na web não há mapa (`shared/src/map.web.tsx`).
+- O cliente marca o ponto da casa ao salvar o endereço. Sem ponto marcado, o aparelho procura pelo endereço escrito.
+- O entregador envia a posição a cada 8 segundos, só entre a retirada e a entrega e com o aplicativo aberto (`entregador/src/sharing.tsx`). O servidor guarda só a última e apaga na entrega.
+- A distância do aviso "O entregador está perto!" fica em `NEAR_METERS`, em `source/Delivery/Tracking.php`. As distâncias são em linha reta.
+
 ## Sino de corrida nova
 
 Com o entregador disponível, a corrida que chega toca um sino e a voz "Hunger", a cada 5 segundos, até ele aceitar, recusar ou tocar no aviso, por no máximo 1 minuto (`entregador/src/ride-bell.tsx`). Toca também no modo silencioso, por ser aviso de trabalho. A tela fica acesa enquanto ele está disponível, porque com ela apagada o aplicativo para.
@@ -53,6 +66,6 @@ Com o entregador disponível, a corrida que chega toca um sino e a voz "Hunger",
 1. Contas da Apple (Apple Developer) e do Google (Play Console), em nome da empresa.
 2. Domínio do Hunger no ar, com HTTPS. O endereço entra na variável `EXPO_PUBLIC_API_URL` ao gerar a versão final.
 3. Avisos com o aplicativo fechado (pedido a caminho, corrida nova): dependem das contas acima. Hoje cada tela se atualiza sozinha enquanto o aplicativo está aberto.
-4. Mapa com a posição do entregador: depende de escolher o provedor de mapa. Hoje a rota abre no Google Maps ou no Waze.
+4. Posição do entregador com a tela apagada ou com o Google Maps aberto: só funciona no aplicativo próprio, não no Expo Go. No Android, o mapa do aplicativo próprio também pede uma chave do Google Maps (conferir limites e preço antes).
 5. Pagamento pelo aplicativo: depende do provedor de pagamento. Hoje é na entrega.
 6. Textos finais dos termos de uso e da política de privacidade.

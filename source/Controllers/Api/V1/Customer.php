@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Api\V1;
 
+use Source\Catalog\Cities;
 use Source\Catalog\Stores;
 use Source\Core\Connect;
+use Source\Delivery\Tracking;
 use Source\Models\User;
 use Source\Orders\Checkout;
 use Source\Orders\CustomerOrders;
@@ -35,6 +37,7 @@ final class Customer extends Endpoint
             'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null, 'notes' => $o->notes, 'cancel_reason' => $o->cancel_reason,
             'eta' => [self::at(date('Y-m-d H:i:s', strtotime($o->created_at) + 60 * (int)$o->eta_min)), self::at(date('Y-m-d H:i:s', strtotime($o->created_at) + 60 * (int)$o->eta_max))],
             'address' => $o->street !== null ? ['street' => $o->street, 'number' => $o->address_number, 'complement' => $o->complement, 'district' => $o->district, 'city' => $o->city, 'state' => $o->state] : null,
+            'tracking' => (new Tracking(Connect::getInstance()))->forOrder($o),
             'courier' => !empty($o->courier_name) ? explode(' ', $o->courier_name)[0] : null, 'rating' => isset($o->rating) ? (int)$o->rating : null,
             'can_cancel' => $o->status === Status::NEW, 'can_review' => property_exists($o, 'rating') && $o->rating === null && $o->status === Status::COMPLETED];
     }
@@ -42,7 +45,9 @@ final class Customer extends Endpoint
     public function quote(array $data): void
     {
         $this->run(function (array $in): array {
-            $q = (new Checkout())->quote(self::store($in), (array)($in['items'] ?? []), self::str($in, 'type') ?: 'delivery', self::str($in, 'district'), self::str($in, 'coupon'));
+            $store = self::store($in);
+            self::sameCity($store, $in);
+            $q = (new Checkout())->quote($store, (array)($in['items'] ?? []), self::str($in, 'type') ?: 'delivery', self::str($in, 'district'), self::str($in, 'coupon'));
             return ['subtotal' => $q['subtotal'], 'fee' => $q['fee'], 'discount' => $q['discount'], 'total' => $q['total'], 'eta' => [$q['eta_min'], $q['eta_max']]];
         });
     }
@@ -52,8 +57,9 @@ final class Customer extends Endpoint
         $this->run(function (array $in): array {
             $user = $this->user();
             $store = self::store($in);
+            self::sameCity($store, $in);
             // Só estes campos são lidos: preço nunca vem do aplicativo.
-            $names = ['type', 'request_key', 'customer_name', 'customer_phone', 'street', 'address_number', 'complement', 'district', 'zipcode', 'payment_method', 'change_for', 'coupon', 'notes'];
+            $names = ['type', 'request_key', 'customer_name', 'customer_phone', 'street', 'address_number', 'complement', 'district', 'zipcode', 'payment_method', 'change_for', 'coupon', 'notes', 'lat', 'lng'];
             $fields = array_combine($names, array_map(static fn(string $k): string => self::str($in, $k), $names));
             $id = (new Checkout())->place($store, ['items' => (array)($in['items'] ?? [])] + $fields, $user->id, 'app');
             return self::view((new CustomerOrders($user->id))->find($id));
@@ -103,7 +109,7 @@ final class Customer extends Endpoint
         $stmt = Connect::getInstance()->prepare('SELECT * FROM customer_addresses WHERE user_id = :u ORDER BY id DESC');
         $stmt->execute(['u' => $userId]);
         return array_map(static fn(object $a): array => ['id' => (int)$a->id, 'label' => $a->label, 'street' => $a->street, 'number' => $a->number, 'complement' => $a->complement,
-            'district' => $a->district, 'city' => $a->city, 'state' => $a->state, 'zipcode' => $a->zipcode], $stmt->fetchAll());
+            'district' => $a->district, 'city' => $a->city, 'state' => $a->state, 'zipcode' => $a->zipcode, 'point' => Tracking::point($a->lat, $a->lng)], $stmt->fetchAll());
     }
 
     public function addresses(array $data): void
@@ -111,23 +117,56 @@ final class Customer extends Endpoint
         $this->run(fn(): array => self::addressList($this->user()->id));
     }
 
+    /** Bairro de mesmo nome existe em várias cidades ("Centro"): endereço de outra cidade não vale para a loja. */
+    private static function sameCity(object $store, array $in): void
+    {
+        $city = self::str($in, 'city');
+        if ($city !== '' && self::str($in, 'type') !== 'pickup' && !(Cities::same($city, $store->city) && Cities::same(self::str($in, 'state'), $store->state))) {
+            throw new ValidationError('Esta loja fica em ' . $store->city . ' e não entrega em ' . mb_substr(trim($city), 0, 60) . '.');
+        }
+    }
+
+    /** Campos do endereço já conferidos, prontos para gravar. */
+    private static function addressFields(array $in): array
+    {
+        $cut = static fn(string $k, int $n): string => mb_substr(trim(self::str($in, $k)), 0, $n);
+        if ($cut('street', 160) === '' || $cut('number', 20) === '' || $cut('district', 80) === '' || $cut('city', 80) === '' || !preg_match('/^[A-Za-z]{2}$/', $cut('state', 2))) {
+            throw new ValidationError('Preencha rua, número, bairro, cidade e estado.');
+        }
+        $city = (new Cities())->require($cut('city', 80), $cut('state', 2));
+        $zip = digits(self::str($in, 'zipcode'));
+        $point = Tracking::point($in['lat'] ?? null, $in['lng'] ?? null);
+        return ['l' => $cut('label', 40) ?: 'Casa', 's' => $cut('street', 160), 'n' => $cut('number', 20), 'c' => $cut('complement', 80) ?: null, 'd' => $cut('district', 80),
+            'ci' => $city->city, 'st' => $city->state, 'z' => strlen($zip) === 8 ? $zip : null, 'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null];
+    }
+
     public function addAddress(array $data): void
     {
         $this->run(function (array $in): array {
             $user = $this->user();
-            $cut = static fn(string $k, int $n): string => mb_substr(trim(self::str($in, $k)), 0, $n);
-            if ($cut('street', 160) === '' || $cut('number', 20) === '' || $cut('district', 80) === '' || $cut('city', 80) === '' || !preg_match('/^[A-Za-z]{2}$/', $cut('state', 2))) {
-                throw new ValidationError('Preencha rua, número, bairro, cidade e estado.');
-            }
+            $fields = self::addressFields($in);
             if (count(self::addressList($user->id)) >= 20) {
                 throw new ValidationError('Você já tem 20 endereços salvos. Apague um para adicionar outro.');
             }
-            $zip = digits(self::str($in, 'zipcode'));
-            Connect::getInstance()->prepare('INSERT INTO customer_addresses (user_id, label, street, number, complement, district, city, state, zipcode) VALUES (:u, :l, :s, :n, :c, :d, :ci, :st, :z)')
-                ->execute(['u' => $user->id, 'l' => $cut('label', 40) ?: 'Casa', 's' => $cut('street', 160), 'n' => $cut('number', 20), 'c' => $cut('complement', 80) ?: null,
-                    'd' => $cut('district', 80), 'ci' => $cut('city', 80), 'st' => strtoupper($cut('state', 2)), 'z' => strlen($zip) === 8 ? $zip : null]);
+            Connect::getInstance()->prepare('INSERT INTO customer_addresses (user_id, label, street, number, complement, district, city, state, zipcode, lat, lng) VALUES (:u, :l, :s, :n, :c, :d, :ci, :st, :z, :lat, :lng)')
+                ->execute(['u' => $user->id] + $fields);
             return self::addressList($user->id);
         }, 201);
+    }
+
+    /** Pedido já feito não muda: ele guarda a própria cópia do endereço. */
+    public function editAddress(array $data): void
+    {
+        $this->run(function (array $in) use ($data): array {
+            $user = $this->user();
+            $id = (int)$data['id'];
+            if (!in_array($id, array_column(self::addressList($user->id), 'id'), true)) {
+                throw self::notFound('Endereço não encontrado.');
+            }
+            Connect::getInstance()->prepare('UPDATE customer_addresses SET label = :l, street = :s, number = :n, complement = :c, district = :d, city = :ci, state = :st, zipcode = :z, lat = :lat, lng = :lng WHERE id = :i AND user_id = :u')
+                ->execute(['i' => $id, 'u' => $user->id] + self::addressFields($in));
+            return self::addressList($user->id);
+        });
     }
 
     public function removeAddress(array $data): void
