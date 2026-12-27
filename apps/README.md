@@ -54,12 +54,17 @@ O hambúrguer leva uma mordida e vira o "u" da logo (`shared/src/opening.tsx`). 
 
 - O mapa é o do aparelho: Apple Maps no iPhone e Google Maps no Android. No Expo Go não precisa de chave. Na web não há mapa (`shared/src/map.web.tsx`).
 - O cliente marca o ponto da casa ao salvar o endereço. Sem ponto marcado, o aparelho procura pelo endereço escrito.
-- O entregador envia a posição a cada 8 segundos, só entre a retirada e a entrega e com o aplicativo aberto (`entregador/src/sharing.tsx`). O servidor guarda só a última e apaga na entrega.
+- O entregador envia a posição a cada 8 segundos na entrega e a cada 25 enquanto está disponível, só com o aplicativo aberto (`entregador/src/sharing.tsx`). O cliente só vê durante a entrega. O servidor guarda só a última e apaga quando ela deixa de ser necessária.
 - A distância do aviso "O entregador está perto!" fica em `NEAR_METERS`, em `source/Delivery/Tracking.php`. As distâncias são em linha reta.
 
 ## Códigos de retirada e de entrega
 
 O entregador fala o código de retirada na loja, que libera o pedido no painel. Na entrega, o cliente fala o código dele, e o entregador digita e marca como recebeu o pagamento. Os códigos são texto (podem começar com zero) e só o servidor confere. Cada um vê somente o próprio.
+
+## Quem recebe a corrida e ordem das paradas
+
+- A corrida é oferecida por 40 segundos ao entregador disponível mais perto da loja, em linha reta, e depois ao próximo (`source/Delivery/Dispatch.php`). Sem resposta de ninguém, ou sem o ponto da loja marcado, ela aparece para todos os disponíveis da cidade.
+- A aba Rota ordena as paradas da mais perto para a mais longe, sem ir a um cliente antes de retirar o pedido dele (`entregador/src/stops.ts`).
 
 ## Sino de corrida nova
 
