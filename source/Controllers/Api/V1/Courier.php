@@ -8,9 +8,11 @@ use Source\Api\ApiError;
 use Source\Core\Connect;
 use Source\Delivery\CourierDesk;
 use Source\Delivery\CourierSignup;
+use Source\Delivery\Directions;
 use Source\Delivery\Tracking;
 use Source\Models\User;
 use Source\Orders\Status;
+use Source\Support\ValidationError;
 
 /** Aplicativo do entregador: inscrição, disponibilidade, corridas e ganhos. */
 final class Courier extends Endpoint
@@ -92,6 +94,17 @@ final class Courier extends Endpoint
         $this->run(function (array $in): array {
             (new Tracking(Connect::getInstance()))->record((int)$this->desk()->courier->id, $in['lat'] ?? null, $in['lng'] ?? null, $in['accuracy'] ?? null);
             return ['shared' => true];
+        });
+    }
+
+    /** Caminho pelas ruas até a próxima parada. As posições não são guardadas. */
+    public function directions(array $data): void
+    {
+        $this->run(function (array $in): array {
+            $this->desk();
+            $this->limit('directions', 60, 300);
+            $point = static fn(string $k): array => Tracking::point($in[$k]['lat'] ?? null, $in[$k]['lng'] ?? null) ?? throw new ValidationError('Posição inválida.');
+            return Directions::between($point('from'), $point('to')) ?? throw new ApiError('directions_unavailable', 'Não consegui traçar o caminho agora.', 503);
         });
     }
 

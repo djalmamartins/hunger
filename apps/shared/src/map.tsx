@@ -1,7 +1,7 @@
 import { getCurrentPositionAsync, requestForegroundPermissionsAsync } from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MapView, { Marker, type Region } from 'react-native-maps';
+import MapView, { Marker, Polyline, type Region } from 'react-native-maps';
 
 import { regionFor, type Point } from './geo';
 import { Icon } from './icon';
@@ -10,6 +10,7 @@ import { brand } from './theme';
 import { Button, IconButton, Notice } from './ui';
 
 export type Pin = { id: string; point: Point; icon: IconName; label: string; dark?: boolean };
+export type GuideProps = { line: Point[]; to: Point | null; icon: IconName; label: string; me: Point | null; bearing: number | null; showMe: boolean };
 export const hasMaps = true;
 
 const near = ({ lat, lng }: Point, delta = 0.008): Region => ({ latitude: lat, longitude: lng, latitudeDelta: delta, longitudeDelta: delta });
@@ -38,6 +39,34 @@ export function LiveMap({ pins, also, me = false, height = 280 }: { pins: Pin[];
         ))}
       </MapView>
       {free ? <View style={styles.corner}><IconButton name="target" label="Centralizar o mapa" background={brand.white} color={brand.graphite} onPress={() => setFree(false)} /></View> : null}
+    </View>
+  );
+}
+
+/** Mapa que anda com o entregador, virado para onde ele vai, com o caminho desenhado. Ocupa o espaço que sobrar na tela. */
+export function GuideMap({ line, to, icon, label, me, bearing, showMe }: GuideProps) {
+  const map = useRef<MapView>(null);
+  const [free, setFree] = useState(false);
+  const [ready, setReady] = useState(false);
+  const start = me ?? to;
+  useEffect(() => {
+    if (!ready || free || !me) return;
+    // O Google usa zoom e a Apple usa altitude.
+    map.current?.animateCamera({ center: place(me), ...(bearing === null ? {} : { heading: bearing }), pitch: 0, zoom: 17, altitude: 700 }, { duration: 900 });
+  }, [me?.lat, me?.lng, bearing, free, ready]);
+  if (!start) return <View style={{ flex: 1 }} />;
+  return (
+    <View style={{ flex: 1 }}>
+      <MapView ref={map} style={StyleSheet.absoluteFill} initialRegion={near(start)} onMapReady={() => setReady(true)} onPanDrag={() => free || setFree(true)} showsUserLocation={showMe} showsMyLocationButton={false} showsCompass={false} showsPointsOfInterests={false} toolbarEnabled={false} pitchEnabled={false}>
+        {line.length > 1 ? <Polyline coordinates={line.map(place)} strokeColor={brand.graphite} strokeWidth={10} zIndex={1} /> : null}
+        {line.length > 1 ? <Polyline coordinates={line.map(place)} strokeColor={brand.yellow} strokeWidth={6} zIndex={2} /> : null}
+        {to ? (
+          <Marker coordinate={place(to)} anchor={{ x: 0.5, y: 0.5 }} title={label} accessibilityLabel={label}>
+            <View style={styles.pin}><Icon name={icon} size={20} color={brand.graphite} /></View>
+          </Marker>
+        ) : null}
+      </MapView>
+      {free ? <View style={styles.corner}><IconButton name="target" label="Voltar para a minha posição" background={brand.white} color={brand.graphite} onPress={() => setFree(false)} /></View> : null}
     </View>
   );
 }

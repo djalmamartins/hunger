@@ -51,10 +51,13 @@ export default function RouteScreen() {
             </View>
             {stop.kind === 'pickup' ? of(stop).map((r) => (r.pickup_code ? <SpokenCode key={r.id} title={`Código de retirada do #${r.number}`} code={r.pickup_code} hint="Fale este código na loja." /> : null)) : null}
             {next ? (
-              <View style={{ flexDirection: 'row', gap: 11 }}>
-                <Button label="Google Maps" onPress={() => openGoogleMaps(first, profile?.signup.vehicle)} style={{ flex: 1 }} />
-                <Button label="Waze" kind="quiet" onPress={() => openWaze(first)} style={{ flex: 1 }} />
-              </View>
+              <>
+                <Button label="Iniciar caminho" icon="map" onPress={() => router.push('/navigate')} />
+                <View style={{ flexDirection: 'row', gap: 11 }}>
+                  <Button label="Google Maps" kind="quiet" onPress={() => openGoogleMaps(first, profile?.signup.vehicle)} style={{ flex: 1 }} />
+                  <Button label="Waze" kind="quiet" onPress={() => openWaze(first)} style={{ flex: 1 }} />
+                </View>
+              </>
             ) : null}
           </View>
         );
