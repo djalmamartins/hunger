@@ -91,9 +91,32 @@ export function IconButton({ name, label, onPress, color, background, size = 44,
   );
 }
 
+/**
+ * No iPhone, reescrever o campo a cada letra perde a tecla que chega no meio do caminho. Aqui o texto só volta
+ * para o campo quando muda por fora ou por máscara; enquanto a pessoa digita, quem manda é o próprio campo.
+ */
+function useFieldText(value: string | undefined, onChangeText?: (text: string) => void): Pick<TextInputProps, 'value' | 'defaultValue' | 'onChangeText'> {
+  const [typed, setTyped] = useState(value);
+  const [written, setWritten] = useState(value);
+  if (value !== typed) {
+    setTyped(value);
+    setWritten(value);
+  }
+  if (Platform.OS === 'web' || value === undefined) return { value, onChangeText };
+  return {
+    defaultValue: written,
+    value: typed === written ? written : undefined,
+    onChangeText: (text) => {
+      setTyped(text);
+      onChangeText?.(text);
+    },
+  };
+}
+
 export function Field({ label, hint, style, ...props }: TextInputProps & { label: string; hint?: string; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
+  const text = useFieldText(props.value, props.onChangeText);
   return (
     <View style={[{ gap: 6 }, style]}>
       <Text size={13} weight="medium">
@@ -105,6 +128,7 @@ export function Field({ label, hint, style, ...props }: TextInputProps & { label
         selectionColor={brand.yellow}
         maxFontSizeMultiplier={1.4}
         {...props}
+        {...text}
         onFocus={(e) => (setFocused(true), props.onFocus?.(e))}
         onBlur={(e) => (setFocused(false), props.onBlur?.(e))}
         style={{ minHeight: props.multiline ? 88 : 50, borderRadius: 12, borderWidth: 1.5, borderColor: focused ? brand.yellow : theme.border, backgroundColor: theme.surface, color: theme.text, fontFamily: fonts.regular, fontSize: 15, paddingHorizontal: 14, paddingVertical: 12, textAlignVertical: props.multiline ? 'top' : 'center' }}
