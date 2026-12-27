@@ -41,3 +41,7 @@ Não há lista à parte: a cidade abre quando a primeira loja dela vai ao ar com
 - **Cliente que retira na loja** também tem código, que a loja digita. Entrega feita pela própria loja, sem entregador do Hunger, não usa código.
 - Cinco erros bloqueiam o código. A loja ou a equipe Hunger libera sem código, sempre com motivo; nome, hora e motivo ficam no histórico do pedido.
 - Os códigos ficam em `order_codes`, fora do pedido, e são apagados quando ele termina. Trocar o entregador cria outro código de retirada.
+
+## Ponto da loja
+
+Em Dados da loja (CMS) ou Configurações (painel), pela localização do aparelho ou pelo link completo do Google Maps (`Support\MapPoint`). Não trava a publicação. Sem ponto, a corrida vai para todos os entregadores da cidade.
