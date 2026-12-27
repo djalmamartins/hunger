@@ -2,14 +2,16 @@ import { Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
+import { Opening } from './opening';
 import { SessionProvider, useSession } from './session';
 import { ThemeProvider } from './theme';
 import { ConfirmProvider } from './ui';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-/** Base dos dois aplicativos: tema, fontes, conta e perguntas de confirmação. A abertura só some com tudo pronto. */
+/** Base dos dois aplicativos: tema, fontes, conta e perguntas de confirmação. A abertura fica por cima até tudo estar pronto. */
 export function AppRoot({ theme, children }: { theme: 'light' | 'dark'; children: ReactNode }) {
   const [loaded, failed] = useFonts({ Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold });
   return (
@@ -17,17 +19,23 @@ export function AppRoot({ theme, children }: { theme: 'light' | 'dark'; children
       <SessionProvider>
         <ConfirmProvider>
           <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
-          {loaded || failed ? <WhenReady>{children}</WhenReady> : null}
+          <WhenReady fonts={loaded || failed !== null}>{children}</WhenReady>
         </ConfirmProvider>
       </SessionProvider>
     </ThemeProvider>
   );
 }
 
-function WhenReady({ children }: { children: ReactNode }) {
-  const { ready } = useSession();
+function WhenReady({ fonts, children }: { fonts: boolean; children: ReactNode }) {
+  const ready = useSession().ready && fonts;
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
+    // Nos aparelhos, quem tira a imagem de abertura é a animação.
+    if (ready && Platform.OS === 'web') SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
-  return ready ? children : null;
+  return (
+    <>
+      {ready ? children : null}
+      <Opening ready={ready} />
+    </>
+  );
 }
