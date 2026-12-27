@@ -57,6 +57,10 @@ O hambúrguer leva uma mordida e vira o "u" da logo (`shared/src/opening.tsx`). 
 - O entregador envia a posição a cada 8 segundos, só entre a retirada e a entrega e com o aplicativo aberto (`entregador/src/sharing.tsx`). O servidor guarda só a última e apaga na entrega.
 - A distância do aviso "O entregador está perto!" fica em `NEAR_METERS`, em `source/Delivery/Tracking.php`. As distâncias são em linha reta.
 
+## Sino de corrida nova
+
+Com o entregador disponível, a corrida que chega toca um sino e a voz "Hunger", a cada 5 segundos, até ele aceitar, recusar ou tocar no aviso, por no máximo 1 minuto (`entregador/src/ride-bell.tsx`). Toca também no modo silencioso, por ser aviso de trabalho. A tela fica acesa enquanto ele está disponível, porque com ela apagada o aplicativo para.
+
 ## Falta para publicar nas lojas
 
 1. Contas da Apple (Apple Developer) e do Google (Play Console), em nome da empresa.
