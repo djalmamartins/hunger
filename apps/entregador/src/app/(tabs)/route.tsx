@@ -1,4 +1,4 @@
-import { Button, Empty, Screen, Text, useTheme } from '@hunger/shared';
+import { Button, Empty, Screen, SpokenCode, Text, useTheme } from '@hunger/shared';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
@@ -21,6 +21,7 @@ export default function RouteScreen() {
         <View key={r.id} style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 18, padding: 15, gap: 14 }}>
           <Text size={16.5} weight="semibold">#{r.number} · {r.status === 'ready' ? 'Ir até a loja' : 'Ir até o cliente'}</Text>
           <RideMap ride={r} />
+          {r.pickup_code ? <SpokenCode title="Código de retirada" code={r.pickup_code} hint="Fale este código na loja." /> : null}
           <SharingCard delivering={r.status === 'delivering'} />
           <Route ride={r} />
           <View style={{ flexDirection: 'row', gap: 11 }}>

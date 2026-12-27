@@ -31,5 +31,5 @@ export type Order = {
   store: { slug: string; name: string; logo: string | null; phone: string | null };
   items: { name: string; options: string | null; quantity: number; total: number; image: string | null }[];
   subtotal: number; fee: number; discount: number; total: number; payment: string; change_for: number | null; notes: string | null; cancel_reason: string | null;
-  eta: [string, string]; address: Omit<Address, 'id' | 'label' | 'zipcode' | 'point'> | null; tracking: Tracking | null; courier: string | null; rating: number | null; can_cancel: boolean; can_review: boolean;
+  eta: [string, string]; address: Omit<Address, 'id' | 'label' | 'zipcode' | 'point'> | null; tracking: Tracking | null; delivery_code: string | null; courier: string | null; rating: number | null; can_cancel: boolean; can_review: boolean;
 };

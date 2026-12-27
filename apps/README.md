@@ -57,6 +57,10 @@ O hambúrguer leva uma mordida e vira o "u" da logo (`shared/src/opening.tsx`). 
 - O entregador envia a posição a cada 8 segundos, só entre a retirada e a entrega e com o aplicativo aberto (`entregador/src/sharing.tsx`). O servidor guarda só a última e apaga na entrega.
 - A distância do aviso "O entregador está perto!" fica em `NEAR_METERS`, em `source/Delivery/Tracking.php`. As distâncias são em linha reta.
 
+## Códigos de retirada e de entrega
+
+O entregador fala o código de retirada na loja, que libera o pedido no painel. Na entrega, o cliente fala o código dele, e o entregador digita e marca como recebeu o pagamento. Os códigos são texto (podem começar com zero) e só o servidor confere. Cada um vê somente o próprio.
+
 ## Sino de corrida nova
 
 Com o entregador disponível, a corrida que chega toca um sino e a voz "Hunger", a cada 5 segundos, até ele aceitar, recusar ou tocar no aviso, por no máximo 1 minuto (`entregador/src/ride-bell.tsx`). Toca também no modo silencioso, por ser aviso de trabalho. A tela fica acesa enquanto ele está disponível, porque com ela apagada o aplicativo para.

@@ -21,7 +21,7 @@ export default function Rides() {
     setRefreshing(false);
   };
   const moved = (status: string) => {
-    setMessage(status === 'ready' ? 'Corrida aceita. Vá até a loja para retirar.' : status === 'delivering' ? 'Pedido retirado. Boa rota!' : status === 'completed' ? 'Entrega concluída. Bom trabalho!' : null);
+    setMessage(status === 'ready' ? 'Corrida aceita. Vá até a loja e fale o código de retirada.' : status === 'completed' ? 'Entrega concluída. Bom trabalho!' : null);
     if (status === 'ready') setTab('route');
   };
   if (!desk) return <Screen bottomInset={false}>{failed ? <Empty icon="refresh" title="Sem conexão com o Hunger" text="Tentando de novo." /> : <ActivityIndicator size="large" color={brand.yellow} style={{ marginTop: 120 }} />}</Screen>;
