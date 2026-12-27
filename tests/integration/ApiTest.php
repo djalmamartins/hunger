@@ -256,7 +256,7 @@ final class ApiTest extends TestCase
         Directions::$fetch = static function (string $asked) use (&$url, $step): string {
             $url = $asked;
             return json_encode(['code' => 'Ok', 'routes' => [['distance' => 1234.4, 'duration' => 180.6, 'geometry' => ['coordinates' => [[-43.786, -20.66], [-43.79, -20.67]]], 'legs' => [['steps' => [
-                $step('depart', 'left', 'Rua das Flores'), $step('turn', 'right', 'Rua Tiradentes'), $step('roundabout', 'right', '', ['exit' => 2]), $step('arrive', null, 'Rua A')]]]]]]);
+                $step('depart', 'left', 'Rua das Flores'), $step('turn', 'right', 'Viaduto Padre Arnould'), $step('roundabout', 'right', '', ['exit' => 2]), $step('arrive', null, 'Rua A')]]]]]]);
         };
         $this->register();
         self::assertSame(403, $this->call(Courier::class, 'directions', $ask)[0]);
@@ -265,7 +265,7 @@ final class ApiTest extends TestCase
         self::assertSame(200, $status, json_encode($r));
         self::assertStringContainsString('/driving/-43.786000,-20.660000;-43.790000,-20.670000?', $url);
         self::assertSame([1234, 181, [[-20.66, -43.786], [-20.67, -43.79]]], [$r['data']['meters'], $r['data']['seconds'], $r['data']['line']]);
-        self::assertSame(['Siga por Rua das Flores', 'Vire à direita em Rua Tiradentes', 'Na rotatória, pegue a 2ª saída', 'Você chegou'], array_column($r['data']['steps'], 'text'));
+        self::assertSame(['Siga pela Rua das Flores', 'Vire à direita no Viaduto Padre Arnould', 'Na rotatória, pegue a 2ª saída', 'Você chegou'], array_column($r['data']['steps'], 'text'));
         self::assertSame(422, $this->call(Courier::class, 'directions', ['to' => 'x'] + $ask)[0]);
         Directions::$fetch = static fn(): ?string => null;
         self::assertSame([503, 'directions_unavailable'], [($r = $this->call(Courier::class, 'directions', $ask))[0], $r[1]['error']['code']]);

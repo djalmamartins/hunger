@@ -53,5 +53,5 @@ export function useDirections(key: string | null, to: Point | null, me: Point | 
     return () => clearInterval(timer);
   }, [failed]);
 
-  return { track: current, progress: now, failed: failed && !current, off };
+  return { track: current, progress: now, failed: failed && (!current || off), off };
 }

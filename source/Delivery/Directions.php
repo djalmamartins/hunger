@@ -49,8 +49,14 @@ final class Directions
         $side = self::SIDE[$m['modifier'] ?? ''] ?? null;
         $name = trim((string)($step['name'] ?? ''));
         $street = $name !== '' ? $name : trim((string)($step['ref'] ?? ''));
-        $in = $street !== '' ? ' em ' . $street : '';
-        $by = $street !== '' ? ' por ' . $street : '';
+        // "na Rua", "no Viaduto"; nome sem tipo conhecido fica com "em".
+        [$em, $por] = match (true) {
+            preg_match('/^(rua|avenida|praça|travessa|alameda|rodovia|estrada|ladeira|ponte|via|vila|passarela)\b|^[A-Z]{2}-\d/iu', $street) === 1 => ['na', 'pela'],
+            preg_match('/^(viaduto|beco|largo|trevo|túnel|anel|contorno|caminho|acesso)\b/iu', $street) === 1 => ['no', 'pelo'],
+            default => ['em', 'por'],
+        };
+        $in = $street !== '' ? " {$em} {$street}" : '';
+        $by = $street !== '' ? " {$por} {$street}" : '';
         $turn = ($m['modifier'] ?? '') === 'uturn' ? 'Faça o retorno' . $in : ($side === null ? 'Siga em frente' . $by : "Vire {$side}" . $in);
         return match ($m['type'] ?? '') {
             'depart' => 'Siga' . $by,

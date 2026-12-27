@@ -37,7 +37,7 @@ export default function NavigateScreen() {
     held.current = stop;
   });
   const key = stop ? `${stop.kind} ${stop.rides[0]}` : null;
-  const { track, progress, failed } = useDirections(key, stop?.point ?? null, me);
+  const { track, progress, failed, off } = useDirections(key, stop?.point ?? null, me);
   const [muted, setMuted] = useState(false);
   const [delivering, setDelivering] = useState<string | null>(null);
 
@@ -56,14 +56,14 @@ export default function NavigateScreen() {
     said.current = new Set();
   }, [track]);
   useEffect(() => {
-    const text = track && progress ? speech(track, progress, said.current) : null;
+    const text = track && progress && !off ? speech(track, progress, said.current) : null;
     if (!text || muted) return;
     // Mesmo modo do sino: abaixa a música por um instante.
     setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'duckOthers' }).catch(() => {}).then(() => {
       Speech.stop();
       Speech.speak(text, { language: 'pt-BR' });
     });
-  }, [track, progress?.done, muted]);
+  }, [track, progress?.done, off, muted]);
 
   const ride = rides.find((r) => r.id === stop?.rides[0]);
   if (!stop || !ride) {
@@ -77,8 +77,9 @@ export default function NavigateScreen() {
   const place = pickup ? ride.store : ride.customer;
   const away = me && stop.point ? distance(me, stop.point) : null;
   const here = away !== null && away < 50;
-  const step = track && progress ? track.steps[progress.step] : null;
-  const waiting = state !== 'on' ? null : !stop.point ? 'Não achei este endereço no mapa.' : !me ? 'Procurando a sua posição…' : failed ? 'Não consegui traçar o caminho agora. Vou tentar de novo.' : 'Traçando o caminho…';
+  // Fora do caminho, a instrução antiga levaria para o lugar errado.
+  const step = track && progress && !off ? track.steps[progress.step] : null;
+  const waiting = state !== 'on' ? null : !stop.point ? 'Não achei este endereço no mapa.' : !me ? 'Procurando a sua posição…' : failed ? 'Não consegui traçar o caminho agora. Vou tentar de novo.' : off ? 'Você saiu do caminho. Traçando outro…' : 'Traçando o caminho…';
   // Longe da loja, o espaço é do mapa.
   const codes = pickup && (away === null || away < 300) ? rides.filter((r) => stop.rides.includes(r.id) && r.pickup_code) : [];
   const open = rides.find((r) => r.id === delivering);
@@ -102,7 +103,7 @@ export default function NavigateScreen() {
             <Text size={16.5} weight="semibold" numberOfLines={1}>{place.name}</Text>
             <Text size={13.5} color={theme.textSoft} numberOfLines={2}>{[place.address, place.district].filter(Boolean).join(' – ')}</Text>
           </View>
-          {progress && !here ? (
+          {progress && !off && !here ? (
             <View style={{ alignItems: 'flex-end' }}>
               <Text size={20} weight="bold">{minutesText(progress.seconds)}</Text>
               <Text size={13} soft>{stepText(progress.left)}</Text>

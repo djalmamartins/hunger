@@ -14,7 +14,7 @@ mkdir -p "$DATA/nova"
 
 echo "Baixando as ruas de $BOX"
 QUERY="[out:xml][timeout:180];way[highway]($BOX)->.w;rel[type=restriction](bw.w)->.r;(.w;.w>;.r;);out body;"
-curl -fsS --retry 2 --max-time 240 -A 'Hunger-rotas' --data-urlencode "data=$QUERY" https://overpass-api.de/api/interpreter -o "$DATA/nova/ruas.osm"
+curl -fsS --retry 2 --max-time 240 -A 'osrm-setup-script' --data-urlencode "data=$QUERY" https://overpass-api.de/api/interpreter -o "$DATA/nova/ruas.osm"
 grep -q '<way ' "$DATA/nova/ruas.osm" || { echo "O download veio sem ruas."; exit 1; }
 
 osrm() { docker run --rm -v "$DATA/nova:/data" "$IMAGE" "$@"; }
