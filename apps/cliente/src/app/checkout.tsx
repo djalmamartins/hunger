@@ -24,7 +24,8 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
   const account = useSession().account!;
   const { clear } = useCart();
   const { current } = useAddresses();
-  const [type, setType] = useState<'delivery' | 'pickup'>(store.areas.length || !store.pickup ? 'delivery' : 'pickup');
+  const delivers = store.delivery !== false && store.areas.length > 0;
+  const [type, setType] = useState<'delivery' | 'pickup'>(delivers || !store.pickup ? 'delivery' : 'pickup');
   const [name, setName] = useState(account.name);
   const [phone, setPhone] = useState(phoneMask(account.phone));
   const [payment, setPayment] = useState('');
@@ -73,7 +74,7 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
     }
   };
 
-  const missing = !store.open ? 'Loja fechada agora' : waitingAddress ? 'Escolha o endereço' : !payment ? 'Escolha o pagamento' : null;
+  const missing = !store.open ? 'Loja fechada agora' : !delivers && !store.pickup ? 'Loja sem entrega nem retirada' : waitingAddress ? 'Escolha o endereço' : !payment ? 'Escolha o pagamento' : null;
   return (
     <Screen
       header={<Header title="Finalizar pedido" />}
@@ -85,7 +86,7 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
       }>
       <Title>Como você quer receber?</Title>
       <View style={{ gap: 10 }}>
-        {store.areas.length ? <Choice icon="moto" label="Entrega" detail={current ? `${current.street}, ${current.number} – ${current.district}` : 'Adicione um endereço'} selected={type === 'delivery'} onPress={() => setType('delivery')} /> : null}
+        {delivers ? <Choice icon="moto" label="Entrega" detail={current ? `${current.street}, ${current.number} – ${current.district}` : 'Adicione um endereço'} selected={type === 'delivery'} onPress={() => setType('delivery')} /> : null}
         {store.pickup ? <Choice icon="store" label="Retirar na loja" detail={[store.address.street, store.address.number].filter(Boolean).join(', ') || undefined} selected={type === 'pickup'} onPress={() => setType('pickup')} /> : null}
         {type === 'delivery' ? <Button label={current ? 'Trocar endereço' : 'Adicionar endereço'} icon="pin" kind="quiet" onPress={() => router.push('/addresses')} /> : null}
       </View>

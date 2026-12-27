@@ -83,7 +83,7 @@ function Content({ store, onProduct, onFavorite }: { store: Store; onProduct: (p
             <Text size={13} soft>{[store.cuisine, eta(area ? area.eta : store.eta)].filter(Boolean).join(' · ')}</Text>
           </View>
           <Text size={13} soft>
-            {current ? (area ? `Entrega em ${area.district}: ${area.fee ? money(area.fee) : 'grátis'}` : `Não entrega em ${current.district}${store.pickup ? ', mas dá para retirar' : ''}`) : store.fee_from !== null ? `Entrega a partir de ${money(store.fee_from)}` : 'Só retirada'}
+            {store.delivery === false ? 'Só retirada' : current ? (area ? `Entrega em ${area.district}: ${area.fee ? money(area.fee) : 'grátis'}` : `Não entrega em ${current.district}${store.pickup ? ', mas dá para retirar' : ''}`) : store.fee_from !== null ? `Entrega a partir de ${money(store.fee_from)}` : 'Só retirada'}
             {store.min_order ? ` · Mínimo ${money(store.min_order)}` : ''}
           </Text>
         </View>

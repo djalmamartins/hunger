@@ -1,6 +1,7 @@
 export type StoreSummary = {
   slug: string; name: string; kind: string; cuisine: string | null; cuisine_slug: string | null; featured: boolean; promos: number; open: boolean;
   rating: number | null; reviews: number; cover: string | null; fee_from: number | null; free_over: number | null; eta: [number, number] | null; price_level: number;
+  delivery?: boolean;
 };
 export type Option = { id: number; name: string; price: number };
 export type Product = { id: string; name: string; description: string | null; price: number; promo_price: number | null; image: string | null; options: Option[] };
