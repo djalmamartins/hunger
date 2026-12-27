@@ -1,6 +1,6 @@
 import { api, Button, Choice, errorText, Field, money, Notice, Sheet, Text, Title } from '@hunger/shared';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import type { PaymentMethod, Ride } from './types';
 
@@ -30,7 +30,7 @@ export function DeliverSheet({ ride, open, onClose, onDone }: { ride: Ride; open
 
   return (
     <Sheet open={open} onClose={onClose}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, gap: 14 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ padding: 22, paddingBottom: 8, gap: 14 }}>
         <Title>Entregar o pedido #{ride.number}</Title>
         <Field label="Código do cliente" hint="Peça os 4 números que aparecem no pedido dele." value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" autoComplete="off" maxLength={4} autoFocus />
         {ride.charge ? (
@@ -41,10 +41,15 @@ export function DeliverSheet({ ride, open, onClose, onDone }: { ride: Ride; open
             ))}
           </>
         ) : null}
-        <Notice kind="error" text={error} />
-        <Button label="Concluir entrega" busy={busy} disabled={code.length !== 4 || !payment} onPress={send} />
-        <Button label="Ainda não" kind="quiet" disabled={busy} onPress={onClose} />
       </ScrollView>
+      {/* Fora da rolagem: com o teclado aberto, o erro e os botões continuam à vista. */}
+      <View style={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 16, gap: 12 }}>
+        <Notice kind="error" text={error} />
+        <View style={{ flexDirection: 'row', gap: 11 }}>
+          <Button label="Ainda não" kind="quiet" disabled={busy} onPress={onClose} style={{ flex: 1 }} />
+          <Button label="Concluir entrega" busy={busy} disabled={code.length !== 4 || !payment} onPress={send} style={{ flex: 1.5 }} />
+        </View>
+      </View>
     </Sheet>
   );
 }
