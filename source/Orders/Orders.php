@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Orders;
 
 use PDO;
+use Source\Delivery\Dispatch;
 use Source\Delivery\Tracking;
 use Source\Support\Audit;
 use Source\Tenancy\TenantRepository;
@@ -29,7 +30,12 @@ final class Orders extends TenantRepository
         }
         $stmt = $this->db()->prepare($sql . ' ORDER BY o.created_at');
         $stmt->execute($bind);
-        return $this->withItems($stmt->fetchAll());
+        $orders = $this->withItems($stmt->fetchAll());
+        $calls = (new Dispatch($this->db()))->states($orders);
+        foreach ($orders as $o) {
+            $o->call = $calls[(int)$o->id] ?? null;
+        }
+        return $orders;
     }
 
     /** @return list<object> */
@@ -82,13 +88,17 @@ final class Orders extends TenantRepository
         return $out;
     }
 
-    /** Muda quando qualquer pedido da loja muda: o painel só recarrega quando este valor é outro. */
+    /** Muda quando qualquer pedido da loja muda ou quando a corrida passa para outro entregador: o painel só recarrega quando este valor é outro. */
     public function stamp(): string
     {
         [$scope, $bind] = $this->storeScope();
         $stmt = $this->db()->prepare("SELECT CONCAT(COUNT(*), '-', COALESCE(MAX(updated_at), '')) FROM orders WHERE {$scope}");
         $stmt->execute($bind);
-        return md5((string)$stmt->fetchColumn());
+        $changed = (string)$stmt->fetchColumn();
+        $stmt = $this->db()->prepare("SELECT id, store_id, status, courier_id, courier_called_at FROM orders WHERE {$scope} AND status = 'ready' AND courier_id IS NULL AND courier_called_at IS NOT NULL ORDER BY id");
+        $stmt->execute($bind);
+        $calls = array_map(static fn(array $c): string => $c['state'] . $c['courier_id'], (new Dispatch($this->db()))->states($stmt->fetchAll()));
+        return md5($changed . json_encode($calls));
     }
 
     public function move(string $uuid, string $to, int $userId, ?string $reason = null): void

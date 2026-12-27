@@ -11,8 +11,11 @@ use Source\Core\Connect;
 use Source\Delivery\CourierDesk;
 use Source\Delivery\Dispatch;
 use Source\Delivery\Tracking;
+use Source\Models\User;
 use Source\Orders\Checkout;
 use Source\Orders\OrderError;
+use Source\Orders\Orders;
+use Source\Tenancy\TenantContext;
 
 /** Quem recebe a corrida: o disponível mais perto da loja, um de cada vez, e depois todos. */
 final class DispatchTest extends TestCase
@@ -85,6 +88,24 @@ final class DispatchTest extends TestCase
         $this->near->accept($this->uuid);
         self::assertSame(2, (int)$this->db->query('SELECT courier_id FROM orders')->fetchColumn());
         self::assertSame(0, (int)$this->db->query('SELECT COUNT(*) FROM courier_offers')->fetchColumn());
+    }
+
+    public function testStoreBoardShowsWhoIsBeingCalledAndReloadsWhenTheTurnMoves(): void
+    {
+        $this->locate();
+        TenantContext::reset();
+        TenantContext::boot(User::findById(1));
+        $orders = new Orders();
+        $first = $orders->stamp();
+        self::assertSame($first, $orders->stamp(), 'sem mudança, o painel não recarrega');
+        self::assertSame(['offered', 2], [($c = $orders->board()[0]->call)['state'], $c['courier_id']]);
+        $this->wait(Dispatch::OFFER_SECONDS);
+        self::assertNotSame($first, $second = $orders->stamp());
+        self::assertSame(1, $orders->board()[0]->call['courier_id']);
+        $this->wait(Dispatch::OFFER_SECONDS);
+        self::assertNotSame($second, $orders->stamp());
+        self::assertSame('unanswered', $orders->board()[0]->call['state']);
+        TenantContext::reset();
     }
 
     public function testRefusalAndGoingOfflinePassTheTurnAtOnce(): void
