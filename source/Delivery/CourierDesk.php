@@ -15,7 +15,7 @@ use Source\Orders\Status;
 final class CourierDesk
 {
     private const SELECT = 'SELECT o.*, s.name AS store, s.logo AS store_logo, s.phone AS store_phone, s.street AS store_street, s.number AS store_number,
-        s.district AS store_district, s.city AS store_city, s.state AS store_state FROM orders o JOIN stores s ON s.id = o.store_id';
+        s.district AS store_district, s.city AS store_city, s.state AS store_state, s.lat AS store_lat, s.lng AS store_lng FROM orders o JOIN stores s ON s.id = o.store_id';
 
     private PDO $db;
 
@@ -38,7 +38,7 @@ final class CourierDesk
         return $this->courier->status === 'approved';
     }
 
-    /** @return list<object> */
+    /** Corridas que ele pode aceitar agora: as que estão na vez dele e as abertas para todos. @return list<object> */
     public function available(): array
     {
         if (!$this->approved() || !(int)$this->courier->is_online) {
@@ -47,7 +47,17 @@ final class CourierDesk
         $stmt = $this->db->prepare(self::SELECT . " WHERE o.status = 'ready' AND o.type = 'delivery' AND o.courier_id IS NULL AND o.courier_called_at IS NOT NULL AND s.city = :city
             AND NOT EXISTS (SELECT 1 FROM courier_refusals r WHERE r.order_id = o.id AND r.courier_id = :c) ORDER BY o.courier_called_at LIMIT 20");
         $stmt->execute(['city' => $this->courier->city, 'c' => $this->courier->id]);
-        return array_map([$this, 'hideCustomer'], Orders::attachItems($this->db, $stmt->fetchAll()));
+        $orders = $stmt->fetchAll();
+        $states = (new Dispatch($this->db))->states($orders);
+        $mine = [];
+        foreach ($orders as $o) {
+            $state = $states[(int)$o->id];
+            if (Dispatch::allows($state, (int)$this->courier->id)) {
+                $o->offer_seconds = $state['seconds'];
+                $mine[] = $o;
+            }
+        }
+        return array_map([$this, 'hideCustomer'], Orders::attachItems($this->db, $mine));
     }
 
     /** Antes do aceite o entregador vê só o bairro do cliente: nome, telefone e endereço aparecem depois (LGPD). */
@@ -77,18 +87,32 @@ final class CourierDesk
     public function setOnline(bool $online): void
     {
         $this->db->prepare('UPDATE couriers SET is_online = :o WHERE id = :c')->execute(['o' => (int)($online && $this->approved()), 'c' => $this->courier->id]);
+        if (!$online) {
+            (new Tracking($this->db))->forget((int)$this->courier->id);
+        }
     }
 
     public function accept(string $uuid): void
     {
-        // Só entra na lista quem pode aceitar; a gravação condicional garante um único entregador por pedido.
-        if (!in_array($uuid, array_column($this->available(), 'uuid'), true)) {
-            throw new OrderError('Esta corrida não está mais disponível.');
-        }
-        $stmt = $this->db->prepare("UPDATE orders SET courier_id = :c WHERE uuid = :u AND courier_id IS NULL AND status = 'ready'");
-        $stmt->execute(['c' => $this->courier->id, 'u' => $uuid]);
-        if ($stmt->rowCount() !== 1) {
-            throw new OrderError('Outro entregador aceitou esta corrida primeiro.');
+        $this->db->beginTransaction();
+        try {
+            // Com o pedido travado, a vez não muda entre a conferência e a gravação.
+            $lock = $this->db->prepare('SELECT id FROM orders WHERE uuid = :u FOR UPDATE');
+            $lock->execute(['u' => $uuid]);
+            $id = (int)$lock->fetchColumn();
+            if (!in_array($uuid, array_column($this->available(), 'uuid'), true)) {
+                throw new OrderError('Esta corrida não está mais disponível para você.');
+            }
+            $stmt = $this->db->prepare("UPDATE orders SET courier_id = :c WHERE id = :o AND courier_id IS NULL AND status = 'ready'");
+            $stmt->execute(['c' => $this->courier->id, 'o' => $id]);
+            if ($stmt->rowCount() !== 1) {
+                throw new OrderError('Outro entregador aceitou esta corrida primeiro.');
+            }
+            (new Dispatch($this->db))->clear($id);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
         }
     }
 

@@ -36,7 +36,8 @@ final class Courier extends Endpoint
     {
         $known = $o->street !== null;
         return ['id' => $o->uuid, 'number' => (int)$o->number, 'status' => $o->status, 'earning' => cents($o->courier_fee), 'items' => self::items($o),
-            'store' => ['name' => $o->store, 'logo' => $o->store_logo ? asset($o->store_logo) : null, 'phone' => $o->store_phone, 'address' => implode(', ', array_filter([$o->store_street, $o->store_number])), 'district' => $o->store_district, 'city' => $o->store_city, 'state' => $o->store_state],
+            'store' => ['name' => $o->store, 'logo' => $o->store_logo ? asset($o->store_logo) : null, 'phone' => $o->store_phone, 'address' => implode(', ', array_filter([$o->store_street, $o->store_number])), 'district' => $o->store_district, 'city' => $o->store_city, 'state' => $o->store_state, 'point' => Tracking::point($o->store_lat, $o->store_lng)],
+            'offer_seconds' => $o->offer_seconds ?? null,
             // Nome, telefone e endereço só entre o aceite e a entrega (LGPD): CourierDesk já devolve sem eles fora disso.
             'customer' => ['name' => $o->customer_name, 'phone' => $o->customer_phone, 'address' => $known ? implode(', ', array_filter([$o->street, $o->address_number, $o->complement])) : null, 'district' => $o->district, 'point' => Tracking::point($o->lat, $o->lng)],
             'charge' => $known ? ['total' => cents($o->total), 'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'payment_method' => $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null] : null,
@@ -85,7 +86,7 @@ final class Courier extends Endpoint
         });
     }
 
-    /** Posição enviada pelo aplicativo enquanto há pedido a caminho. */
+    /** Posição enviada pelo aplicativo enquanto o entregador está disponível ou com pedido a caminho. */
     public function position(array $data): void
     {
         $this->run(function (array $in): array {

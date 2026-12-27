@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { useDesk } from '@/desk';
 import { RideCard } from '@/ride-card';
+import { SharingCard } from '@/sharing';
 import type { Ride } from '@/types';
 
 type Tab = 'new' | 'route' | 'done';
@@ -46,6 +47,7 @@ export default function Rides() {
       <TabRow tab={tab} onChange={(t) => (setTab(t), setMessage(null), setAccepted(false))} counts={{ new: desk.available.length, route: desk.mine.length }} />
       {/* Some quando a loja libera o pedido: a partir daí o destino é o cliente. */}
       <Notice text={message ?? (accepted && desk.mine.some((r) => r.status === 'ready') ? 'Corrida aceita. Vá até a loja e fale o código de retirada.' : null)} />
+      {tab === 'new' && desk.online ? <SharingCard delivering={false} /> : null}
       {tab === 'new' ? (desk.available.length ? desk.available.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : desk.online ? <Empty icon="clock" title="Nenhuma corrida nova agora" text="Deixe o aplicativo aberto: o sino toca quando uma loja chamar." /> : <Empty icon="pause" title="Você está indisponível" text="Fique disponível para receber corridas." />) : null}
       {tab === 'route' ? (desk.mine.length ? desk.mine.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : <Empty icon="moto" title="Nenhuma entrega em andamento" />) : null}
       {tab === 'done' ? <Done /> : null}

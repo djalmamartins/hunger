@@ -1,4 +1,4 @@
-import { api, Button, Notice, useTheme, Text } from '@hunger/shared';
+import { api, Button, Notice, useTheme, Text, type Point } from '@hunger/shared';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { Accuracy, getCurrentPositionAsync, getForegroundPermissionsAsync, requestForegroundPermissionsAsync, watchPositionAsync, type LocationObject } from 'expo-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -6,20 +6,24 @@ import { AppState, Linking, View } from 'react-native';
 
 import { useDesk } from './desk';
 
-const EVERY = 8000;
+/** Em entrega o cliente está olhando; disponível, a posição só serve para escolher quem está perto da loja. */
+const EVERY = { delivering: 8000, online: 25_000 };
 type State = 'unknown' | 'ask' | 'denied' | 'on';
-type Value = { state: State; sharing: boolean; ask: () => Promise<void> };
+type Value = { state: State; sharing: boolean; me: Point | null; ask: () => Promise<void> };
 const Context = createContext<Value | null>(null);
 
 /**
- * Localização do entregador. Só é enviada entre a retirada e a entrega, com o aplicativo aberto; o servidor recusa fora disso.
+ * Localização do entregador. Só é enviada enquanto ele está disponível ou em entrega, com o aplicativo aberto; o servidor recusa fora disso.
+ * `me` é onde ele está, para o mapa e a ordem das paradas.
  * Antes da permissão do sistema, o próprio aplicativo explica quem vai ver.
  */
 export function SharingProvider({ children }: { children: ReactNode }) {
   const { desk } = useDesk();
   const [state, setState] = useState<State>('unknown');
   const [sent, setSent] = useState(false);
-  const riding = !!desk?.mine.length;
+  const [me, setMe] = useState<Point | null>(null);
+  const online = !!desk?.online;
+  const needed = online || !!desk?.mine.length;
   const delivering = !!desk?.mine.some((r) => r.status === 'delivering');
 
   const check = useCallback(async () => {
@@ -27,12 +31,12 @@ export function SharingProvider({ children }: { children: ReactNode }) {
     setState(p?.granted ? 'on' : p?.canAskAgain ? 'ask' : 'denied');
   }, []);
   useEffect(() => {
-    if (!riding) return;
+    if (!needed) return;
     check();
     // Quem liberou nos ajustes do celular volta para cá.
     const listener = AppState.addEventListener('change', (next) => next === 'active' && check());
     return () => listener.remove();
-  }, [riding, check]);
+  }, [needed, check]);
 
   const ask = useCallback(async () => {
     if (state === 'denied') return void Linking.openSettings();
@@ -40,7 +44,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
     await check();
   }, [state, check]);
 
-  const active = delivering && state === 'on';
+  const active = needed && state === 'on';
   useEffect(() => {
     if (!active) return;
     let last: LocationObject | null = null;
@@ -49,6 +53,9 @@ export function SharingProvider({ children }: { children: ReactNode }) {
     const send = () => {
       if (!last || AppState.currentState !== 'active') return;
       const { latitude: lat, longitude: lng, accuracy } = last.coords;
+      setMe({ lat, lng });
+      // Indisponível, indo buscar um pedido já aceito: a posição fica só no aparelho.
+      if (!online && !delivering) return;
       api('/courier/position', { lat, lng, accuracy }).then(() => stopped || setSent(true), () => stopped || setSent(false));
     };
     watchPositionAsync({ accuracy: Accuracy.High, timeInterval: 4000, distanceInterval: 0 }, (position) => {
@@ -56,7 +63,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
       last = position;
       if (first) send();
     }).then((w) => (stopped ? w.remove() : (watch = w)), () => check());
-    const timer = setInterval(send, EVERY);
+    const timer = setInterval(send, delivering ? EVERY.delivering : EVERY.online);
     // Posição de antes de sair do aplicativo não serve mais quando a pessoa volta.
     const listener = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
@@ -72,7 +79,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
       }
     });
     // Com a tela apagada o envio para, então ela fica acesa durante a entrega.
-    activateKeepAwakeAsync('delivery').catch(() => {});
+    if (delivering) activateKeepAwakeAsync('delivery').catch(() => {});
     return () => {
       stopped = true;
       watch?.remove();
@@ -81,9 +88,13 @@ export function SharingProvider({ children }: { children: ReactNode }) {
       deactivateKeepAwake('delivery').catch(() => {});
       setSent(false);
     };
-  }, [active, check]);
+  }, [active, online, delivering, check]);
 
-  const value = useMemo(() => ({ state, sharing: active && sent, ask }), [state, active, sent, ask]);
+  useEffect(() => {
+    if (!active) setMe(null);
+  }, [active]);
+
+  const value = useMemo(() => ({ state, sharing: active && sent, me, ask }), [state, active, sent, me, ask]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -99,7 +110,7 @@ export function SharingCard({ delivering }: { delivering: boolean }) {
   const { state, sharing, ask } = useSharing();
   if (state === 'unknown') return null;
   if (state === 'on') {
-    if (!delivering) return null;
+    if (!delivering) return <Text size={12.5} soft>Enquanto você está disponível, a sua posição serve só para chamar primeiro quem está mais perto da loja. Ela é apagada quando você fica indisponível.</Text>;
     return (
       <View accessible style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
         <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: sharing ? theme.success : '#8B8D96' }} />
@@ -109,7 +120,7 @@ export function SharingCard({ delivering }: { delivering: boolean }) {
   }
   return (
     <View style={{ gap: 10 }}>
-      <Notice text="Ligue a localização para se ver no mapa. Depois que você retirar o pedido, o cliente acompanha a sua posição até a entrega. Fora disso, ninguém vê." />
+      <Notice text="Ligue a localização: disponível, você é chamado primeiro para as lojas mais perto. Depois da retirada, o cliente acompanha a sua posição até a entrega. Indisponível e sem entrega, ela não é enviada." />
       <Button label={state === 'denied' ? 'Abrir os ajustes do celular' : 'Ligar localização'} icon="target" kind="quiet" onPress={ask} />
     </View>
   );

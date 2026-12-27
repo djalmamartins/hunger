@@ -11,7 +11,9 @@ export type PaymentMethod = 'pix' | 'card' | 'cash';
 export type Ride = {
   id: string; number: number; status: 'ready' | 'delivering' | 'completed'; earning: number;
   items: { name: string; options: string | null; quantity: number }[];
-  store: { name: string; logo: string | null; phone: string | null; address: string; district: string | null; city: string; state: string };
+  store: { name: string; logo: string | null; phone: string | null; address: string; district: string | null; city: string; state: string; point: Point | null };
+  /** Segundos que restam enquanto a corrida é só dele; nulo quando está aberta para todos. */
+  offer_seconds: number | null;
   customer: { name: string; phone: string | null; address: string | null; district: string | null; point: Point | null };
   /** O entregador fala este código na loja, que libera o pedido. Só entre o aceite e a retirada. */
   pickup_code: string | null;

@@ -38,3 +38,18 @@ export function usePlace(known: Point | null | undefined, text: string | null): 
 export async function allowSearch(): Promise<void> {
   if (Platform.OS === 'android') await requestForegroundPermissionsAsync().catch(() => null);
 }
+
+/** O mesmo para uma lista de lugares, cada um com a sua chave. */
+export function usePlaces(places: { key: string; known: Point | null; text: string | null }[]): Record<string, Point | null> {
+  const [points, setPoints] = useState<Record<string, Point | null>>({});
+  const missing = places.filter((p) => !p.known && p.text).map((p) => p.text!);
+  const wanted = JSON.stringify([...new Set(missing)]);
+  useEffect(() => {
+    let active = true;
+    for (const text of JSON.parse(wanted) as string[]) findPlace(text).then((point) => active && setPoints((now) => ({ ...now, [text]: point })));
+    return () => {
+      active = false;
+    };
+  }, [wanted]);
+  return Object.fromEntries(places.map((p) => [p.key, p.known ?? (p.text ? (points[p.text] ?? null) : null)]));
+}

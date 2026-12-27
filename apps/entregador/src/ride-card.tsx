@@ -1,11 +1,11 @@
-import { api, brand, Button, errorText, Icon, money, Notice, Photo, plural, SpokenCode, Text, useTheme } from '@hunger/shared';
-import { useState } from 'react';
+import { api, brand, Button, distance, distanceText, errorText, Icon, money, Notice, Photo, plural, SpokenCode, Text, useTheme } from '@hunger/shared';
+import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { useCourier } from './courier';
 import { DeliverSheet } from './deliver-sheet';
 import { useDesk } from './desk';
-import { SharingCard } from './sharing';
+import { SharingCard, useSharing } from './sharing';
 import type { Ride } from './types';
 
 /** Endereço do próximo ponto: a loja antes da retirada, o cliente depois. */
@@ -49,6 +49,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
   const theme = useTheme();
   const { reload, hush } = useDesk();
   const { profile } = useCourier();
+  const { me } = useSharing();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [delivering, setDelivering] = useState(false);
@@ -77,6 +78,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
         <Photo url={ride.store.logo} size={64} />
         <View style={{ flex: 1 }}>
           <Text size={16.5} weight="semibold" numberOfLines={1}>{ride.store.name}</Text>
+          {isNew && me && ride.store.point ? <Text size={13} weight="medium">A {distanceText(distance(me, ride.store.point))} de você</Text> : null}
           <Text size={13} soft>#{ride.number} · {plural(ride.items.reduce((n, i) => n + i.quantity, 0), 'item', 'itens')}</Text>
           <Text size={13} soft numberOfLines={2}>{ride.items.map((i) => (i.quantity > 1 ? `${i.quantity}x ${i.name}` : i.name)).join(' + ')}</Text>
         </View>
@@ -87,7 +89,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
       </View>
       {ride.pickup_code ? <SpokenCode title="Código de retirada" code={ride.pickup_code} hint="Fale este código na loja. Quando ela liberar o pedido, a tela muda sozinha." /> : null}
       <Route ride={ride} />
-      {isNew ? null : <SharingCard delivering={ride.status === 'delivering'} />}
+      {ride.status === 'delivering' ? <SharingCard delivering /> : null}
       {ride.charge ? (
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: theme.muted, borderRadius: 12, padding: 12 }}>
           <Icon name="wallet" size={20} color={brand.yellow} />
@@ -96,6 +98,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
       ) : null}
       {ride.notes ? <Text size={13.5} soft>Observação: {ride.notes}</Text> : null}
       <Notice kind="error" text={error} />
+      {isNew && ride.offer_seconds !== null ? <Turn key={ride.id} seconds={ride.offer_seconds} /> : null}
       {isNew ? (
         <View style={{ flexDirection: 'row', gap: 11 }}>
           <Button label="Recusar" kind="quiet" busy={busy === 'refuse'} disabled={!!busy && busy !== 'refuse'} onPress={() => act('refuse')} style={{ flex: 1 }} />
@@ -124,4 +127,18 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
       )}
     </View>
   );
+}
+
+/** Quanto tempo falta para a corrida passar ao próximo entregador. */
+function Turn({ seconds }: { seconds: number }) {
+  const [end, setEnd] = useState(() => Date.now() + seconds * 1000);
+  const [now, setNow] = useState(Date.now);
+  // Cada leitura do servidor acerta o relógio.
+  useEffect(() => setEnd(Date.now() + seconds * 1000), [seconds]);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const left = Math.max(0, Math.ceil((end - now) / 1000));
+  return <Text size={13.5} weight="semibold" color={brand.yellow} center>{left ? `É a sua vez. Responda em ${left} s` : 'Passando para o próximo entregador'}</Text>;
 }

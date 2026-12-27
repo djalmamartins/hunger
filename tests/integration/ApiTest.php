@@ -33,6 +33,8 @@ final class ApiTest extends TestCase
         $db->exec('DELETE FROM auth_throttle_events');
         $db->exec('DELETE FROM user_session_revocations');
         $db->exec('DELETE FROM users WHERE id > 6');
+        $db->exec('DELETE FROM courier_positions');
+        $db->exec('UPDATE couriers SET is_online = 1 WHERE id IN (1, 2)');
         SessionRevocation::clearCache();
         $_SESSION = [];
         $_SERVER['HTTP_AUTHORIZATION'] = '';
@@ -208,7 +210,12 @@ final class ApiTest extends TestCase
         self::assertNull($this->call(Courier::class, 'rides')[1]['data']['available'][0]['customer']['point'], 'antes do aceite o ponto não aparece');
         $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'accept']);
         self::assertSame(['lat' => -20.660123, 'lng' => -43.786], $this->call(Courier::class, 'rides')[1]['data']['mine'][0]['customer']['point']);
-        self::assertSame(422, $this->call(Courier::class, 'position', $here)[0], 'indo para a loja não compartilha');
+        self::assertSame(200, $this->call(Courier::class, 'position', $here)[0], 'disponível: serve para achar o mais perto da loja');
+        $_SERVER['HTTP_AUTHORIZATION'] = $customer;
+        self::assertNull($this->call(Customer::class, 'show', [], ['id' => $id])[1]['data']['tracking'], 'indo para a loja o cliente não vê');
+        $_SERVER['HTTP_AUTHORIZATION'] = $courier;
+        $this->call(Courier::class, 'online', ['online' => false]);
+        self::assertSame(422, $this->call(Courier::class, 'position', $here)[0], 'indisponível e sem pedido a caminho não envia');
         self::assertSame([422, 'store_release'], [($r = $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'advance']))[0], $r[1]['error']['code']]);
         $said = $this->call(Courier::class, 'rides')[1]['data']['mine'][0]['pickup_code'];
         (new Handoff($db))->confirm($db->query('SELECT * FROM orders')->fetch(), $said, 1);
