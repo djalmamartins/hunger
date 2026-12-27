@@ -43,7 +43,7 @@ export default function Rides() {
       <Numbers values={[['bag', String(e.today), 'Entregas hoje'], ['wallet', money(e.today_cents), 'Ganhos hoje'], ['bars', money(e.week.reduce((s, d) => s + d.cents, 0)), 'Em 7 dias']]} />
       <TabRow tab={tab} onChange={(t) => (setTab(t), setMessage(null))} counts={{ new: desk.available.length, route: desk.mine.length }} />
       <Notice text={message} />
-      {tab === 'new' ? (desk.available.length ? desk.available.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : desk.online ? <Empty icon="clock" title="Nenhuma corrida nova agora" text="Deixe o aplicativo aberto: o celular vibra quando uma loja chamar." /> : <Empty icon="pause" title="Você está indisponível" text="Fique disponível para receber corridas." />) : null}
+      {tab === 'new' ? (desk.available.length ? desk.available.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : desk.online ? <Empty icon="clock" title="Nenhuma corrida nova agora" text="Deixe o aplicativo aberto: o sino toca quando uma loja chamar." /> : <Empty icon="pause" title="Você está indisponível" text="Fique disponível para receber corridas." />) : null}
       {tab === 'route' ? (desk.mine.length ? desk.mine.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : <Empty icon="moto" title="Nenhuma entrega em andamento" />) : null}
       {tab === 'done' ? <Done /> : null}
     </Screen>

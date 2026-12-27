@@ -44,6 +44,10 @@ As regras da API são testadas no projeto principal, em `tests/integration/ApiTe
 
 O hambúrguer leva uma mordida e vira o "u" da logo (`shared/src/opening.tsx`). Para mudar o desenho ou os tempos, edite `scripts/opening.mjs` e rode `node scripts/opening.mjs`. O fundo (#171717) e o primeiro quadro são iguais aos do `splash.png` dos dois aplicativos. A origem do som está em `shared/assets/CREDITS.md`.
 
+## Sino de corrida nova
+
+Com o entregador disponível, a corrida que chega toca um sino e a voz "Hunger", a cada 5 segundos, até ele aceitar, recusar ou tocar no aviso, por no máximo 1 minuto (`entregador/src/ride-bell.tsx`). Toca também no modo silencioso, por ser aviso de trabalho. A tela fica acesa enquanto ele está disponível, porque com ela apagada o aplicativo para.
+
 ## Falta para publicar nas lojas
 
 1. Contas da Apple (Apple Developer) e do Google (Play Console), em nome da empresa.
