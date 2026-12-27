@@ -11,10 +11,9 @@ $new = $counts['new'];
 <head><title><?= $this->e($title) ?> · <?= $this->e($store->name) ?> · Hunger</title><?php require CONF_ROOT . '/container/shared/head.php'; ?><link rel="stylesheet" href="<?= asset('painel/painel.css') ?>"></head>
 <body class="<?= $current === 'pedidos' ? 'is-orders' : '' ?>">
 <input type="checkbox" id="side" class="sr" aria-label="Abrir menu">
-<aside class="side">
-    <a class="side-logo" href="<?= url('/') ?>"><img src="<?= asset('brand/hunger-logo.svg') ?>" alt="Hunger" width="128" height="38"></a>
-    <div class="shop-card"><div><?php if ($store->logo): ?><img src="<?= asset($store->logo) ?>" alt="" width="47" height="47"><?php else: ?><i><?= Icon::svg('store', 24) ?></i><?php endif; ?><span><b><?= $this->e($store->name) ?></b><small><?= $this->e($store->cuisine ?? 'Loja') ?></small></span></div>
-        <<?= $canSettings ? 'a href="' . url('/horarios') . '"' : 'p' ?> class="shop-open <?= $open ? 'on' : '' ?>"><i><?= Icon::svg($open ? 'check' : 'pause', 11) ?></i><span><b><?= $openText ?></b><small><?= $openNote ?></small></span><?= $canSettings ? Icon::svg('right', 15) : '' ?></<?= $canSettings ? 'a' : 'p' ?>></div>
+<aside class="side" style="--rows:<?= count($menu) ?>">
+    <a class="side-logo" href="<?= url('/') ?>"><?= Icon::logo() ?></a>
+    <<?= $canSettings ? 'a href="' . url('/horarios') . '"' : 'div' ?> class="shop-card" title="<?= $this->e($store->name . ' · ' . $openNote) ?>"><?php if ($store->logo): ?><img src="<?= asset($store->logo) ?>" alt="" width="36" height="36"><?php else: ?><i><?= Icon::svg('store', 20) ?></i><?php endif; ?><span><b><?= $this->e($store->name) ?></b><small class="<?= $open ? 'on' : '' ?>"><?= $openText ?></small></span><?= $canSettings ? Icon::svg('right', 15) : '' ?></<?= $canSettings ? 'a' : 'div' ?>>
     <nav aria-label="Menu do painel"><?php foreach ($menu as $id => [$label, $icon, $href]): ?><a href="<?= url($href) ?>"<?= $current === $id ? ' aria-current="page"' : '' ?>><?= Icon::svg($icon, 20, '', $current === $id && $id === 'inicio') ?><span><?= $label ?></span><?php if ($id === 'pedidos' && $new): ?><b class="badge" data-new><?= $new ?></b><?php endif; ?></a><?php endforeach; ?></nav>
     <div class="side-end"><a href="<?= url('/ajuda') ?>"<?= $current === 'ajuda' ? ' aria-current="page"' : '' ?>><?= Icon::svg('help', 20) ?><span>Ajuda e suporte</span></a>
         <?php if ($current === 'pedidos'): ?><div class="side-ad"><img src="<?= asset('brand/hunger-logo-negativa.svg') ?>" alt="Hunger" width="66" height="20"><p>Juntos alimentamos<br>mais momentos.</p></div><?php endif; ?>

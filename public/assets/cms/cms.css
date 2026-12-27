@@ -1,5 +1,5 @@
 /* CMS da equipe: só o que o painel da loja não tem. */
-.side-group{margin:14px 0 4px;padding-left:28px;font-size:11.500px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}.side nav a{min-height:39px}
+.side-group{margin:14px 0 4px;padding-left:28px;font-size:11.500px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}.side{--fixed:308px}
 .crumb{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;margin-bottom:12px}.crumb a:hover{color:var(--ink);text-decoration:underline}
 .store-top{display:flex;align-items:center;gap:14px;margin-bottom:14px}.store-top img,.store-top>i{width:58px;height:58px;border-radius:13px;object-fit:cover;background:#f3f3f5;display:grid;place-items:center}.store-top b{font-size:22px;letter-spacing:-.02em;line-height:1.2}.store-top small{display:block;color:var(--muted);font-size:13.500px}.store-top .pill{margin-left:auto}
 .tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid #ececef;margin-bottom:20px}.tabs a{padding:10px 14px;white-space:nowrap;color:#4d5059;font-size:14.500px}.tabs a:hover{color:var(--ink)}.tabs [aria-current]{font-weight:700;color:var(--ink);box-shadow:inset 0 -3px var(--yellow)}
