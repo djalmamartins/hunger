@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Source\Controllers;
 
+use Source\Catalog\Cities;
 use Source\Core\View;
 use Source\Models\Auth;
 use Source\Models\User;
@@ -57,6 +58,25 @@ abstract class Base
     protected function say(string $type, string $text): void
     {
         (new Message())->{$type}($text)->flash();
+    }
+
+    /** Endereço de um CEP (JSON), para preencher formulários. */
+    public function zipcode(array $data): void
+    {
+        if ($this->user === null || $this->refusal($this->user) !== null) {
+            json_response(['error' => 'Entre na sua conta para continuar.'], 401);
+            return;
+        }
+        if (request_limit('zipcode', 30, 600)) {
+            json_response(['error' => 'Muitas buscas seguidas. Preencha o endereço à mão.'], 429);
+            return;
+        }
+        $found = (new Cities())->address((string)($data['zipcode'] ?? ''));
+        match (true) {
+            $found === null => json_response(['error' => 'A busca de CEP não respondeu. Preencha o endereço à mão.'], 503),
+            !$found['found'] => json_response(['error' => 'Não encontramos este CEP. Confira os números.'], 404),
+            default => json_response($found),
+        };
     }
 
     public function loginForm(array $data): void

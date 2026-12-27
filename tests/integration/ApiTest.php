@@ -15,6 +15,7 @@ use Source\Controllers\Api\V1\Endpoint;
 use Source\Core\Connect;
 use Source\Delivery\CourierSignup;
 use Source\Models\User;
+use Source\Orders\Handoff;
 use Source\Services\SessionRevocation;
 use Source\Support\ValidationError;
 use Source\Support\Zipcode;
@@ -208,13 +209,15 @@ final class ApiTest extends TestCase
         $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'accept']);
         self::assertSame(['lat' => -20.660123, 'lng' => -43.786], $this->call(Courier::class, 'rides')[1]['data']['mine'][0]['customer']['point']);
         self::assertSame(422, $this->call(Courier::class, 'position', $here)[0], 'indo para a loja não compartilha');
-        $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'advance']);
+        self::assertSame([422, 'store_release'], [($r = $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'advance']))[0], $r[1]['error']['code']]);
+        $said = $this->call(Courier::class, 'rides')[1]['data']['mine'][0]['pickup_code'];
+        (new Handoff($db))->confirm($db->query('SELECT * FROM orders')->fetch(), $said, 1);
         self::assertSame(422, $this->call(Courier::class, 'position', ['lat' => 'x', 'lng' => 1])[0]);
         self::assertSame(200, $this->call(Courier::class, 'position', $here)[0]);
         self::assertSame(200, $this->call(Courier::class, 'position', $here)[0], 'parado no mesmo lugar também vale');
 
         $_SERVER['HTTP_AUTHORIZATION'] = $customer;
-        $tracking = $this->call(Customer::class, 'show', [], ['id' => $id])[1]['data']['tracking'];
+        ['tracking' => $tracking, 'delivery_code' => $code] = $this->call(Customer::class, 'show', [], ['id' => $id])[1]['data'];
         self::assertSame([-20.661, -43.787, 12], [$tracking['courier']['lat'], $tracking['courier']['lng'], $tracking['courier']['accuracy']]);
         self::assertSame(500, $tracking['near_meters']);
         self::assertSame(-20.660123, $tracking['destination']['lat']);
@@ -226,7 +229,9 @@ final class ApiTest extends TestCase
 
         $_SERVER['HTTP_AUTHORIZATION'] = $courier;
         $this->call(Courier::class, 'position', $here);
-        $this->call(Courier::class, 'act', [], ['id' => $id, 'action' => 'advance']);
+        self::assertArrayNotHasKey('delivery_code', $this->call(Courier::class, 'rides')[1]['data']['mine'][0]);
+        self::assertSame([422, 'wrong_code'], [($r = $this->call(Courier::class, 'act', ['code' => ''], ['id' => $id, 'action' => 'advance']))[0], $r[1]['error']['code']]);
+        self::assertSame(200, $this->call(Courier::class, 'act', ['code' => $code, 'payment_method' => 'card'], ['id' => $id, 'action' => 'advance'])[0]);
         self::assertSame(0, (int)$db->query('SELECT COUNT(*) FROM courier_positions')->fetchColumn(), 'some depois da entrega');
         self::assertSame(422, $this->call(Courier::class, 'position', $here)[0]);
         self::assertNull($this->call(Courier::class, 'done')[1]['data'][0]['customer']['point']);

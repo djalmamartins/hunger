@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Cms;
 
+use Source\Orders\Handoff;
+use Source\Orders\OrderError;
 use Source\Orders\Orders;
 use Source\Orders\Status;
 use Source\Support\Audit;
@@ -60,7 +62,11 @@ final class OrdersDesk extends Desk
 
     public function update(array $data): void
     {
-        ($data['do'] ?? '') === 'release' ? $this->release($data) : $this->cancel($data);
+        match ($data['do'] ?? '') {
+            'release' => $this->release($data),
+            'handoff' => $this->handoff($data),
+            default => $this->cancel($data),
+        };
     }
 
     /** Tira a corrida de um entregador que ainda não retirou: ela volta para a lista, menos para ele. */
@@ -72,8 +78,20 @@ final class OrdersDesk extends Desk
                 throw new ValidationError('O entregador já retirou este pedido.');
             }
             self::run('INSERT IGNORE INTO courier_refusals (courier_id, order_id) VALUES (:c, :o)', ['c' => $o->courier_id, 'o' => $o->id]);
+            (new Handoff(self::db()))->renewPickup((int)$o->id);
             Audit::record('update', 'orders', (int)$o->id, ['courier' => $o->courier_name], ['courier' => null]);
         }, 'A corrida voltou para os outros entregadores.');
+    }
+
+    /** Quem devia falar o código não tem: a equipe passa o pedido adiante e o motivo fica no histórico. */
+    private function handoff(array $data): void
+    {
+        $this->act($data, '/pedidos/' . (string)($data['id'] ?? ''), function () use ($data): void {
+            $o = $this->find($data) ?? throw new ValidationError('Pedido não encontrado.');
+            $reason = trim((string)($data['reason'] ?? ''));
+            $to = (new Handoff(self::db()))->withoutCode($o, $reason !== '' ? 'Equipe Hunger: ' . $reason : '', $this->user->id, (string)($data['payment_method'] ?? '') ?: null);
+            Audit::record('update', 'orders', (int)$o->id, ['status' => $o->status], ['status' => $to, 'sem_codigo' => $reason]);
+        }, 'Pedido liberado sem código.');
     }
 
     private function cancel(array $data): void

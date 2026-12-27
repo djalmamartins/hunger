@@ -39,8 +39,8 @@ final class Courier extends Endpoint
             'store' => ['name' => $o->store, 'logo' => $o->store_logo ? asset($o->store_logo) : null, 'phone' => $o->store_phone, 'address' => implode(', ', array_filter([$o->store_street, $o->store_number])), 'district' => $o->store_district, 'city' => $o->store_city, 'state' => $o->store_state],
             // Nome, telefone e endereço só entre o aceite e a entrega (LGPD): CourierDesk já devolve sem eles fora disso.
             'customer' => ['name' => $o->customer_name, 'phone' => $o->customer_phone, 'address' => $known ? implode(', ', array_filter([$o->street, $o->address_number, $o->complement])) : null, 'district' => $o->district, 'point' => Tracking::point($o->lat, $o->lng)],
-            'charge' => $known ? ['total' => cents($o->total), 'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null] : null,
-            'notes' => $known ? $o->notes : null, 'completed_at' => self::at($o->completed_at)];
+            'charge' => $known ? ['total' => cents($o->total), 'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'payment_method' => $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null] : null,
+            'notes' => $known ? $o->notes : null, 'pickup_code' => $o->pickup_code ?? null, 'completed_at' => self::at($o->completed_at)];
     }
 
     public function show(array $data): void
@@ -109,7 +109,7 @@ final class Courier extends Endpoint
 
     public function act(array $data): void
     {
-        $this->run(function () use ($data): array {
+        $this->run(function (array $in) use ($data): array {
             $desk = $this->desk();
             $id = (string)$data['id'];
             switch ((string)$data['action']) {
@@ -120,7 +120,7 @@ final class Courier extends Endpoint
                     $desk->refuse($id);
                     return ['status' => 'refused'];
                 case 'advance':
-                    return ['status' => $desk->advance($id)];
+                    return ['status' => $desk->advance($id, self::str($in, 'code'), self::str($in, 'payment_method') ?: null)];
                 default:
                     throw self::notFound('Ação desconhecida.');
             }

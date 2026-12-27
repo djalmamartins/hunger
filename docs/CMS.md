@@ -29,3 +29,15 @@ A inscrição vem do aplicativo (`CourierSignup`). O CMS confere dados e fotos, 
 ## Negócio
 
 `Platform\Business` calcula tudo com pedidos concluídos. Venda = produtos menos desconto, sem a taxa de entrega. Pedido de balcão não paga comissão. O custo fixo informado na tela serve só para prever o empate. O ganho do Hunger é estimativa com as condições de hoje. Mensalidade só conta para empresa com loja no ar.
+
+## Cidades atendidas
+
+Não há lista à parte: a cidade abre quando a primeira loja dela vai ao ar com entrega (`Catalog\Cities`). Cliente de outra cidade não cadastra endereço nem pede. A cidade da loja vem do CEP, para o nome bater com o do endereço do cliente; sem resposta do serviço de CEP, vale o que foi digitado.
+
+## Códigos de retirada e de entrega
+
+- **Retirada:** ao aceitar a corrida, o entregador ganha um código de 4 números. Ele fala na loja, a loja digita no painel e o pedido sai para entrega.
+- **Entrega:** o cliente vê o código dele quando o pedido sai. O entregador digita, informa como recebeu o pagamento e conclui.
+- **Cliente que retira na loja** também tem código, que a loja digita. Entrega feita pela própria loja, sem entregador do Hunger, não usa código.
+- Cinco erros bloqueiam o código. A loja ou a equipe Hunger libera sem código, sempre com motivo; nome, hora e motivo ficam no histórico do pedido.
+- Os códigos ficam em `order_codes`, fora do pedido, e são apagados quando ele termina. Trocar o entregador cria outro código de retirada.

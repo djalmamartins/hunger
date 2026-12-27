@@ -92,6 +92,7 @@ switch (Surface::current()) {
     case Surface::PAINEL:
         $route->namespace('Source\Controllers\Painel');
         $login('Painel');
+        $route->get('/cep/{zipcode}', 'Painel:zipcode');
         $route->get('/', 'Painel:dashboard');
         $route->get('/pedidos', 'Painel:orders');
         $route->get('/pedidos/situacao', 'Painel:ordersStamp');
@@ -101,6 +102,7 @@ switch (Surface::current()) {
         $route->get('/pedidos/{id}/imprimir', 'Painel:printOrder');
         $route->post('/pedidos/{id}/mover', 'Painel:moveOrder');
         $route->post('/pedidos/{id}/entregador', 'Painel:callCourier');
+        $route->post('/pedidos/{id}/codigo', 'Painel:handoff');
         $route->get('/cardapio', 'Painel:menu');
         $route->post('/cardapio', 'Painel:menuAct');
         $route->get('/cardapio/produto', 'Painel:productForm');
@@ -144,6 +146,7 @@ switch (Surface::current()) {
     case Surface::CMS:
         $route->namespace('Source\Controllers\Cms');
         $login('Cms');
+        $route->get('/cep/{zipcode}', 'Cms:zipcode');
         $route->get('/', 'Cms:dashboard');
         $route->get('/pedidos', 'OrdersDesk:index');
         $route->get('/pedidos/{id}', 'OrdersDesk:show');
@@ -202,6 +205,7 @@ switch (Surface::current()) {
     default:
         $route->namespace('Source\Controllers\Site');
         $login('Site');
+        $route->get('/cep/{zipcode}', 'Site:zipcode');
         $route->get('/', 'Site:home');
         $route->get('/restaurantes', 'Site:restaurants');
         $route->get('/mercados', 'Site:markets');

@@ -174,6 +174,19 @@ final class Painel extends Base
             fn() => (new Orders())->move($id, $to, $this->user->id, (string)($data['reason'] ?? '')), 'Pedido atualizado.', 'store.orders.manage');
     }
 
+    /** Código falado pelo entregador ou pelo cliente, ou liberação sem código com o motivo. */
+    public function handoff(array $data): void
+    {
+        $id = (string)$data['id'];
+        $this->act($data, 'pedidos', '/pedidos?aberto=' . rawurlencode($id), function () use ($id, $data): void {
+            $reason = ($data['do'] ?? '') === 'without' ? (string)($data['reason'] ?? '') : '';
+            if (($data['do'] ?? '') === 'without' && trim($reason) === '') {
+                throw new OrderError('Conte por que o pedido foi liberado sem o código.');
+            }
+            (new Orders())->handoff($id, $this->user->id, (string)($data['code'] ?? ''), $reason, (string)($data['payment_method'] ?? '') ?: null);
+        }, 'Pedido liberado.', 'store.orders.manage');
+    }
+
     public function callCourier(array $data): void
     {
         $id = (string)$data['id'];

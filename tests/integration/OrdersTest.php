@@ -10,6 +10,7 @@ use Source\Core\Connect;
 use Source\Delivery\CourierDesk;
 use Source\Models\User;
 use Source\Orders\Checkout;
+use Source\Orders\CustomerOrders;
 use Source\Orders\OrderError;
 use Source\Orders\Orders;
 use Source\Support\Access;
@@ -145,9 +146,74 @@ final class OrdersTest extends TestCase
         } catch (OrderError) {
             self::assertSame(1, (int)$this->row($uuid)->courier_id);
         }
-        self::assertSame('delivering', $one->advance($uuid));
-        self::assertSame('completed', $one->advance($uuid));
+        $pickup = $one->mine()[0]->pickup_code;
+        $refused = static function (callable $do): string {
+            try {
+                $do();
+            } catch (OrderError $e) {
+                return $e->slug;
+            }
+            return 'passou';
+        };
+        self::assertSame('store_release', $refused(fn() => $one->advance($uuid, $pickup)), 'quem libera a retirada é a loja');
+        self::assertSame('code_required', $refused(fn() => $orders->move($uuid, 'delivering', 1)), 'nem a loja pula o código');
+        self::assertSame('wrong_code', $refused(fn() => $orders->handoff($uuid, 1, self::other($pickup))));
+        self::assertObjectNotHasProperty('pickup_code', $orders->find($uuid), 'a loja não vê o código');
+        self::assertNull((new CustomerOrders(6))->find($uuid)->delivery_code, 'o do cliente só aparece quando sai para entrega');
+        self::assertSame('delivering', $orders->handoff($uuid, 1, $pickup));
+
+        $code = (new CustomerOrders(6))->find($uuid)->delivery_code;
+        self::assertMatchesRegularExpression('/^\d{4}$/', $code);
+        self::assertNull($one->mine()[0]->pickup_code);
+        self::assertObjectNotHasProperty('customer_code', $one->mine()[0]);
+        self::assertSame('code_required', $refused(fn() => $orders->move($uuid, 'completed', 1)));
+        self::assertSame('invalid', $refused(fn() => $one->advance($uuid, $code, 'cheque')));
+        self::assertSame('delivering', $this->row($uuid)->status);
+        self::assertSame('completed', $one->advance($uuid, $code, 'cash'));
+        self::assertSame('cash', $this->row($uuid)->received_method);
+        self::assertSame(0, (int)Connect::getInstance()->query('SELECT COUNT(*) FROM order_codes')->fetchColumn(), 'os códigos somem no fim');
         self::assertSame(600, $one->earnings()['today_cents']);
+        self::assertSame('paid', $this->row($uuid)->payment_status);
+    }
+
+    private static function other(string $code): string
+    {
+        return $code === '0000' ? '0001' : '0000';
+    }
+
+    public function testCustomerPickupUsesACodeThatLocksAndTheStoreCanReleaseWithAReason(): void
+    {
+        $uuid = (new Checkout())->place($this->store(), $this->input(['type' => 'pickup']), 6);
+        $this->actAs(1);
+        $orders = new Orders();
+        foreach (['confirmed', 'preparing', 'ready'] as $to) {
+            $orders->move($uuid, $to, 1);
+        }
+        $code = (new CustomerOrders(6))->find($uuid)->delivery_code;
+        $said = [];
+        for ($i = 0; $i < 6; $i++) {
+            try {
+                $orders->handoff($uuid, 1, $i < 5 ? self::other($code) : $code);
+            } catch (OrderError $e) {
+                $said[] = $e->slug;
+            }
+        }
+        self::assertSame(['wrong_code', 'wrong_code', 'wrong_code', 'wrong_code', 'code_locked', 'code_locked'], $said, 'bloqueado, nem o certo passa');
+        self::assertSame('completed', $orders->handoff($uuid, 1, '', 'Cliente sem celular, mostrou o documento', 'card'));
+        $last = $orders->find($uuid)->events[4];
+        self::assertSame(['Sem código: Cliente sem celular, mostrou o documento', 1], [$last->note, (int)$last->user_id]);
+    }
+
+    public function testStoreOwnDeliveryNeedsNoCode(): void
+    {
+        $uuid = (new Checkout())->place($this->store(), $this->input(), 6);
+        $this->actAs(1);
+        $orders = new Orders();
+        foreach (['confirmed', 'preparing', 'ready', 'delivering'] as $to) {
+            $orders->move($uuid, $to, 1);
+        }
+        self::assertNull((new CustomerOrders(6))->find($uuid)->delivery_code);
+        $orders->move($uuid, 'completed', 1);
         self::assertSame('paid', $this->row($uuid)->payment_status);
     }
 
