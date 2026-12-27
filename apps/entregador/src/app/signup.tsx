@@ -46,7 +46,7 @@ function Data({ profile, onDone }: { profile: Profile; onDone: () => void }) {
   const motor = form.vehicle !== 'bicicleta';
   const save = () => run(async () => {
     const { birth, expires, ...rest } = form;
-    setProfile(await api<Profile>('/courier/signup', { ...rest, birth_date: toIsoDate(birth), license_expires_on: toIsoDate(expires) }));
+    setProfile(await api<Profile>('/courier/signup', { ...rest, plate: rest.plate.toUpperCase(), birth_date: toIsoDate(birth), license_expires_on: toIsoDate(expires) }));
     onDone();
   });
   return (
@@ -65,7 +65,7 @@ function Data({ profile, onDone }: { profile: Profile; onDone: () => void }) {
       <Field label="Data de nascimento" placeholder="DD/MM/AAAA" value={form.birth} onChangeText={(v) => set({ birth: dateMask(v) })} keyboardType="number-pad" />
       {motor ? (
         <>
-          <Field label="Placa" placeholder="ABC1D23" value={form.plate} onChangeText={(v) => set({ plate: v.toUpperCase() })} autoCapitalize="characters" autoCorrect={false} maxLength={8} />
+          <Field label="Placa" placeholder="ABC1D23" value={form.plate} onChangeText={(v) => set({ plate: v })} onBlur={() => setForm((f) => ({ ...f, plate: f.plate.toUpperCase() }))} autoCapitalize="characters" autoCorrect={false} maxLength={8} />
           <Field label="Número de registro da CNH" hint="São 11 dígitos." value={form.license_number} onChangeText={(v) => set({ license_number: digits(v).slice(0, 11) })} keyboardType="number-pad" />
           <Field label="Validade da CNH" placeholder="DD/MM/AAAA" value={form.expires} onChangeText={(v) => set({ expires: dateMask(v) })} keyboardType="number-pad" />
         </>

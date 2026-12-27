@@ -2,6 +2,7 @@ import { api, brand, Button, errorText, Icon, money, Notice, Photo, plural, Text
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
+import { useCourier } from './courier';
 import { useDesk } from './desk';
 import type { Ride } from './types';
 
@@ -11,7 +12,8 @@ export function destination(ride: Ride): string {
   return [...place, ride.store.city, ride.store.state].filter(Boolean).join(', ');
 }
 
-export const openGoogleMaps = (ride: Ride) => Linking.openURL(`https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(ride))}`);
+/** De bicicleta, o modo fica por conta do Google Maps: nem toda cidade tem rota de bicicleta. */
+export const openGoogleMaps = (ride: Ride, vehicle?: string) => Linking.openURL(`https://www.google.com/maps/dir/?api=1${vehicle === 'bicicleta' ? '' : '&travelmode=driving'}&destination=${encodeURIComponent(destination(ride))}`);
 export const openWaze = (ride: Ride) => Linking.openURL(`https://waze.com/ul?navigate=yes&q=${encodeURIComponent(destination(ride))}`);
 
 export function Route({ ride }: { ride: Ride }) {
@@ -42,6 +44,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
   const theme = useTheme();
   const confirm = useConfirm();
   const { reload } = useDesk();
+  const { profile } = useCourier();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isNew = ride.charge === null && ride.status === 'ready';
@@ -96,7 +99,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
       ) : (
         <>
           <View style={{ flexDirection: 'row', gap: 11 }}>
-            <Button label="Ver rota" icon="map" kind="quiet" onPress={() => openGoogleMaps(ride)} style={{ flex: 1 }} />
+            <Button label="Ver rota" icon="map" kind="quiet" onPress={() => openGoogleMaps(ride, profile?.signup.vehicle)} style={{ flex: 1 }} />
             {(ride.status === 'ready' ? ride.store.phone : ride.customer.phone) ? <Button label="Ligar" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${ride.status === 'ready' ? ride.store.phone : ride.customer.phone}`)} style={{ flex: 1 }} /> : null}
           </View>
           <Button label={ride.status === 'ready' ? 'Retirei o pedido' : 'Entreguei'} busy={busy === 'advance'} onPress={() => act('advance')} />
