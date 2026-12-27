@@ -73,6 +73,12 @@ final class Icon
             . '" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . (self::PATHS[$name] ?? self::PATHS['help']) . '</svg>';
     }
 
+    /** Logo dentro da página, em SVG. Com 121 px as hastes caem em pixels inteiros e ficam nítidas em qualquer tela. */
+    public static function logo(int $width = 121): string
+    {
+        return str_replace('<svg ', '<svg width="' . $width . '" height="' . (int)round($width * 673 / 2127) . '" ', (string)file_get_contents(CONF_ROOT . '/public/assets/brand/hunger-logo.svg'));
+    }
+
     public static function stars(int|float $rating): string
     {
         $out = '';
