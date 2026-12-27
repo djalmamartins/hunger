@@ -21,6 +21,9 @@ export type Cuisine = { slug: string; name: string; image: string | null };
 export type Address = { id: number; label: string; street: string; number: string; complement: string | null; district: string; city: string; state: string; zipcode: string | null; point: Point | null };
 /** Só existe com o pedido a caminho. `courier` é nulo enquanto o entregador não compartilha. */
 export type Tracking = { courier: (Point & { accuracy: number | null; at: string }) | null; destination: Point | null; near_meters: number };
+export type City = { city: string; state: string };
+/** Rua e bairro vêm vazios quando o CEP é da cidade inteira. `served`: o Hunger atende a cidade. */
+export type Zipcode = City & { street: string; district: string; served: boolean };
 export type Quote = { subtotal: number; fee: number; discount: number; total: number; eta: [number, number] };
 export type Status = 'new' | 'confirmed' | 'preparing' | 'ready' | 'delivering' | 'completed' | 'cancelled';
 export type Order = {

@@ -47,6 +47,8 @@ $route->get('/stores', 'Api:stores');
 $route->get('/stores/{slug}', 'Api:store');
 $route->get('/cuisines', 'Api:cuisines');
 $route->get('/promotions', 'Api:promotions');
+$route->get('/cities', 'Api:cities');
+$route->get('/zipcode/{zipcode}', 'Api:zipcode');
 $route->post('/auth/register', 'Account:register');
 $route->post('/auth/login', 'Account:login');
 $route->post('/auth/two-factor', 'Account:twoFactor');

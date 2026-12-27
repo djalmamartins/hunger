@@ -44,6 +44,12 @@ As regras da API são testadas no projeto principal, em `tests/integration/ApiTe
 
 O hambúrguer leva uma mordida e vira o "u" da logo (`shared/src/opening.tsx`). Para mudar o desenho ou os tempos, edite `scripts/opening.mjs` e rode `node scripts/opening.mjs`. O fundo (#171717) e o primeiro quadro são iguais aos do `splash.png` dos dois aplicativos. A origem do som está em `shared/assets/CREDITS.md`.
 
+## CEP e cidades atendidas
+
+- O cadastro de endereço começa pelo CEP. Quem consulta é o servidor (`source/Support/Zipcode.php`): ViaCEP e, se ele não responder, BrasilAPI. Os dois são gratuitos, sem chave, e não aceitam consulta em massa.
+- Cidade atendida é a que tem loja publicada com entrega ligada (`source/Catalog/Cities.php`). A API recusa endereço de outra cidade. O nome da cidade na loja precisa ser o mesmo do CEP.
+- Se a busca não ajudar, a pessoa escolhe a cidade numa lista só com as atendidas.
+
 ## Mapa e posição do entregador
 
 - O mapa é o do aparelho: Apple Maps no iPhone e Google Maps no Android. No Expo Go não precisa de chave. Na web não há mapa (`shared/src/map.web.tsx`).

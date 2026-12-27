@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Api\V1;
 
+use Source\Catalog\Cities;
 use Source\Catalog\Stores;
 use Source\Core\Connect;
 use Source\Delivery\Tracking;
@@ -44,7 +45,9 @@ final class Customer extends Endpoint
     public function quote(array $data): void
     {
         $this->run(function (array $in): array {
-            $q = (new Checkout())->quote(self::store($in), (array)($in['items'] ?? []), self::str($in, 'type') ?: 'delivery', self::str($in, 'district'), self::str($in, 'coupon'));
+            $store = self::store($in);
+            self::sameCity($store, $in);
+            $q = (new Checkout())->quote($store, (array)($in['items'] ?? []), self::str($in, 'type') ?: 'delivery', self::str($in, 'district'), self::str($in, 'coupon'));
             return ['subtotal' => $q['subtotal'], 'fee' => $q['fee'], 'discount' => $q['discount'], 'total' => $q['total'], 'eta' => [$q['eta_min'], $q['eta_max']]];
         });
     }
@@ -54,6 +57,7 @@ final class Customer extends Endpoint
         $this->run(function (array $in): array {
             $user = $this->user();
             $store = self::store($in);
+            self::sameCity($store, $in);
             // Só estes campos são lidos: preço nunca vem do aplicativo.
             $names = ['type', 'request_key', 'customer_name', 'customer_phone', 'street', 'address_number', 'complement', 'district', 'zipcode', 'payment_method', 'change_for', 'coupon', 'notes', 'lat', 'lng'];
             $fields = array_combine($names, array_map(static fn(string $k): string => self::str($in, $k), $names));
@@ -113,6 +117,15 @@ final class Customer extends Endpoint
         $this->run(fn(): array => self::addressList($this->user()->id));
     }
 
+    /** Bairro de mesmo nome existe em várias cidades ("Centro"): endereço de outra cidade não vale para a loja. */
+    private static function sameCity(object $store, array $in): void
+    {
+        $city = self::str($in, 'city');
+        if ($city !== '' && self::str($in, 'type') !== 'pickup' && !(Cities::same($city, $store->city) && Cities::same(self::str($in, 'state'), $store->state))) {
+            throw new ValidationError('Esta loja fica em ' . $store->city . ' e não entrega em ' . mb_substr(trim($city), 0, 60) . '.');
+        }
+    }
+
     /** Campos do endereço já conferidos, prontos para gravar. */
     private static function addressFields(array $in): array
     {
@@ -120,10 +133,11 @@ final class Customer extends Endpoint
         if ($cut('street', 160) === '' || $cut('number', 20) === '' || $cut('district', 80) === '' || $cut('city', 80) === '' || !preg_match('/^[A-Za-z]{2}$/', $cut('state', 2))) {
             throw new ValidationError('Preencha rua, número, bairro, cidade e estado.');
         }
+        $city = (new Cities())->require($cut('city', 80), $cut('state', 2));
         $zip = digits(self::str($in, 'zipcode'));
         $point = Tracking::point($in['lat'] ?? null, $in['lng'] ?? null);
         return ['l' => $cut('label', 40) ?: 'Casa', 's' => $cut('street', 160), 'n' => $cut('number', 20), 'c' => $cut('complement', 80) ?: null, 'd' => $cut('district', 80),
-            'ci' => $cut('city', 80), 'st' => strtoupper($cut('state', 2)), 'z' => strlen($zip) === 8 ? $zip : null, 'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null];
+            'ci' => $city->city, 'st' => $city->state, 'z' => strlen($zip) === 8 ? $zip : null, 'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null];
     }
 
     public function addAddress(array $data): void

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Api\V1;
 
+use Source\Api\ApiError;
+use Source\Catalog\Cities;
 use Source\Catalog\Stores;
 use Source\Orders\Status;
+use Source\Support\Zipcode;
 
 /** Vitrine da API, sem login. Valores em centavos. Conta, pedidos e entregas ficam em Account, Customer e Courier. */
 final class Api extends Endpoint
@@ -14,6 +17,25 @@ final class Api extends Endpoint
     {
         \Source\Core\Connect::getInstance()->query('SELECT 1');
         json_response(['status' => 'ok', 'version' => app_version()]);
+    }
+
+    public function cities(array $data): void
+    {
+        json_response(['data' => array_map(static fn(object $c): array => ['city' => $c->city, 'state' => $c->state], (new Cities())->served())]);
+    }
+
+    /** Endereço do CEP e se a cidade é atendida. Rua e bairro vêm vazios quando o CEP é da cidade inteira. */
+    public function zipcode(array $data): void
+    {
+        $this->run(function () use ($data): array {
+            $this->limit('zipcode', 30, 600);
+            $found = Zipcode::find(digits((string)$data['zipcode'])) ?? throw new ApiError('zipcode_unavailable', 'A busca de CEP não respondeu agora.', 503);
+            if (!$found['found']) {
+                throw self::notFound('Não encontramos este CEP. Confira os números.');
+            }
+            $served = (new Cities())->match($found['city'], $found['state']);
+            return ['street' => $found['street'], 'district' => $found['district'], 'city' => $served->city ?? $found['city'], 'state' => $found['state'], 'served' => $served !== null];
+        });
     }
 
     public static function summary(object $s): array
