@@ -16,5 +16,16 @@ A inscrição vem do aplicativo (`CourierSignup`). O CMS confere dados e fotos, 
 ## Regras
 
 - O CMS abre uma loja por `TenantContext::bootForPlatform`: vale só para a requisição e nada vai para a sessão.
-- Comissão e mensalidade são registro. Nada é cobrado.
+- Comissão, mensalidade e preço avulso de módulo são registro. Nada é cobrado.
 - Toda mudança grava em `system_audit_logs` e aparece em Histórico.
+
+## Módulos
+
+- `Platform\Modules::CATALOG` só tem o que funciona. O que falta fica em `PLANNED`: aparece em Módulos como planejado e não pode ser ligado.
+- Vale o plano da empresa mais as exceções dela (`tenant_modules`). `pedidos` e `cardapio` nunca desligam.
+- Desligar não apaga dados. O efeito é conferido no servidor: painel (`Painel::open`), vitrine e API (`Catalog\Stores`, com `Modules::sql`) e fechamento do pedido (`Orders\Checkout`).
+- Sem Entrega, a loja precisa aceitar retirada. O CMS recusa a mudança que deixaria uma loja no ar sem forma de receber pedidos.
+
+## Negócio
+
+`Platform\Business` calcula tudo com pedidos concluídos. Venda = produtos menos desconto, sem a taxa de entrega. O ganho do Hunger é estimativa com as condições de hoje. Mensalidade só conta para empresa com loja no ar.

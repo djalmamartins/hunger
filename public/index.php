@@ -176,6 +176,9 @@ switch (Surface::current()) {
         $route->post('/clientes', 'People:act');
         $route->get('/contatos', 'Cms:leads');
         $route->post('/contatos', 'Cms:saveLead');
+        $route->get('/negocio', 'Cms:business');
+        $route->get('/modulos', 'Cms:modules');
+        $route->post('/modulos', 'Cms:savePrices');
         $route->get('/planos', 'Cms:plans');
         $route->post('/planos', 'Cms:savePlan');
         $route->get('/categorias', 'Cms:cuisines');

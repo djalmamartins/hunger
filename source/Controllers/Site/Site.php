@@ -66,7 +66,7 @@ final class Site extends Base
             'title' => 'Delivery do seu jeito', 'current' => 'inicio', 'overlay' => true,
             'cuisines' => $this->stores->cuisines(), 'featured' => $this->stores->list(['featured' => true], 6),
             'testimonials' => $db->query('SELECT * FROM testimonials WHERE active = 1 ORDER BY id LIMIT 3')->fetchAll(),
-            'maxOff' => (int)$db->query('SELECT MAX(ROUND((1 - promo_price / price) * 100)) FROM products WHERE promo_price IS NOT NULL AND available = 1 AND deleted_at IS NULL')->fetchColumn(),
+            'maxOff' => $this->stores->bestDiscount(),
             // Sem valor definido no CMS, vale o número real do banco.
             'stats' => [
                 [$settings['stat_stores'] ?? (string)$real->stores, 'restaurantes'],

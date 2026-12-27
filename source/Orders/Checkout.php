@@ -7,6 +7,7 @@ namespace Source\Orders;
 use PDO;
 use Source\Catalog\Stores;
 use Source\Core\Connect;
+use Source\Platform\Modules;
 
 /**
  * Fechamento do pedido. O navegador manda só o que foi escolhido (produto, quantidade, adicionais);
@@ -39,6 +40,12 @@ final class Checkout
         if ($items === [] || count($items) > 60) {
             throw new OrderError($items === [] ? 'Seu carrinho está vazio.' : 'O carrinho tem itens demais para um pedido só.');
         }
+        // Módulo desligado vale aqui, no fechamento, e não só na tela: site, aplicativo e painel passam por este cálculo.
+        $modules = (new Modules($this->db))->forTenant((int)$store->tenant_id);
+        if ($type === 'delivery' && !in_array('entrega', $modules, true)) {
+            throw new OrderError('Esta loja não faz entrega. Escolha retirar na loja.');
+        }
+        $promos = in_array('promocoes', $modules, true);
         $lines = [];
         $subtotal = 0;
         $findProduct = $this->db->prepare('SELECT * FROM products WHERE uuid = :u AND store_id = :s AND available = 1 AND deleted_at IS NULL');
@@ -53,7 +60,7 @@ final class Checkout
             if (!$product) {
                 throw new OrderError('Um item do carrinho não está mais disponível. Remova e tente de novo.');
             }
-            $unit = cents($product->promo_price ?? $product->price);
+            $unit = cents($promos ? $product->promo_price ?? $product->price : $product->price);
             $names = [];
             foreach (array_unique(array_map('intval', (array)($item['options'] ?? []))) as $optionId) {
                 $findOption->execute(['o' => $optionId, 'p' => $product->id]);
@@ -90,6 +97,9 @@ final class Checkout
             throw new OrderError('O pedido mínimo desta loja é ' . money(cents($store->min_order)) . '.');
         }
 
+        if (trim($coupon) !== '' && !in_array('cupons', $modules, true)) {
+            throw new OrderError('Esta loja não aceita cupons.');
+        }
         [$couponId, $discount] = trim($coupon) === '' ? [null, 0] : $this->coupon((int)$store->id, $coupon, $subtotal, $fee, $lock);
         return ['items' => $lines, 'subtotal' => $subtotal, 'fee' => $fee, 'courier_fee' => $courierFee, 'discount' => $discount,
             'total' => $subtotal + $fee - $discount, 'coupon_id' => $couponId, 'eta_min' => $etaMin, 'eta_max' => $etaMax];

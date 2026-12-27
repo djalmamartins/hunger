@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Catalog;
 
 use Source\Orders\Checkout;
+use Source\Platform\Modules;
 use Source\Support\Audit;
 use Source\Support\ValidationError;
 use Source\Tenancy\TenantContext;
@@ -57,6 +58,12 @@ final class StoreAdmin extends TenantRepository
             throw new ValidationError($message);
         }
         return decimal($cents);
+    }
+
+    /** Com Promoções desligado, o preço promocional guardado não aparece nem muda. */
+    public function hasPromos(): bool
+    {
+        return (new Modules())->enabled('promocoes', TenantContext::requireTenant());
     }
 
     public function store(): object
@@ -131,7 +138,9 @@ final class StoreAdmin extends TenantRepository
             'price' => self::price($d, 'price', 'Informe o preço, por exemplo 32,90.'), 'promo_price' => self::price($d, 'promo_price', 'Confira o preço promocional.', true),
             'available' => empty($d['available']) ? 0 : 1,
         ];
-        if ($row['promo_price'] !== null && cents($row['promo_price']) >= cents($row['price'])) {
+        if (!$this->hasPromos()) {
+            unset($row['promo_price']);
+        } elseif ($row['promo_price'] !== null && cents($row['promo_price']) >= cents($row['price'])) {
             throw new ValidationError('O preço promocional precisa ser menor que o preço normal.');
         }
         $options = [];
@@ -333,6 +342,9 @@ final class StoreAdmin extends TenantRepository
             'cuisine_id' => $cuisine > 0 ? $cuisine : null, 'prep_minutes' => $prep, 'min_order' => self::price($d, 'min_order', 'Confira o pedido mínimo.', true) ?? '0.00',
             'accepts_pickup' => empty($d['accepts_pickup']) ? 0 : 1, 'street' => self::text($d, 'street', 160), 'number' => self::text($d, 'number', 20),
             'district' => self::text($d, 'district', 80), 'city' => self::text($d, 'city', 80, 'Informe a cidade.'), 'state' => strtoupper((string)self::text($d, 'state', 2, 'Informe o estado.'))];
+        if (!$row['accepts_pickup'] && !(new Modules())->enabled('entrega', TenantContext::requireTenant())) {
+            throw new ValidationError('Esta loja está sem o módulo Entrega. Mantenha a retirada ligada para continuar recebendo pedidos.');
+        }
         $row['zipcode'] = strlen(digits($d['zipcode'] ?? '')) === 8 ? digits($d['zipcode']) : null;
         $row['price_level'] = max(1, min(4, (int)($d['price_level'] ?? 2)));
         if (preg_match('/^[A-Z]{2}$/', $row['state']) !== 1) {

@@ -139,16 +139,17 @@ final class Onboarding
         $owner = $this->db->prepare("SELECT COUNT(*) FROM memberships m JOIN users u ON u.id = m.user_id AND u.status = 'active' JOIN access_roles r ON r.id = m.role_id AND r.slug IN ('dono', 'gerente')
             WHERE m.tenant_id = :t AND m.status = 'active' AND (m.store_id IS NULL OR m.store_id = :s)");
         $owner->execute(['t' => $store->tenant_id, 's' => $store->id]);
+        $areas = $count('SELECT COUNT(*) FROM delivery_areas WHERE store_id = :s AND active = 1') > 0 && (new Modules($this->db))->enabled('entrega', (int)$store->tenant_id);
         $item = static fn(string $key, string $label, bool $done, bool $required, string $path): array => compact('key', 'label', 'done', 'required', 'path');
         return [
             $item('owner', 'Pessoa responsável com acesso ao painel', (int)$owner->fetchColumn() > 0, true, '/equipe'),
             $item('address', 'Endereço completo e telefone', !in_array('', array_map('strval', [$store->street, $store->number, $store->district, $store->city, $store->phone]), true), true, '/dados'),
             $item('cuisine', 'Categoria da loja', $store->cuisine_id !== null, true, '/dados'),
             $item('hours', 'Horário de funcionamento', $count('SELECT COUNT(*) FROM store_hours WHERE store_id = :s') > 0, true, '/horarios'),
-            $item('area', 'Bairros atendidos ou retirada na loja', (int)$store->accepts_pickup === 1 || $count('SELECT COUNT(*) FROM delivery_areas WHERE store_id = :s AND active = 1') > 0, true, '/area-de-entrega'),
+            $item('area', 'Bairros atendidos ou retirada na loja', (int)$store->accepts_pickup === 1 || $areas, true, '/area-de-entrega'),
             $item('menu', 'Pelo menos um produto disponível', $count('SELECT COUNT(*) FROM products WHERE store_id = :s AND available = 1 AND deleted_at IS NULL') > 0, true, '/cardapio'),
             $item('photos', 'Logo e foto de capa', (string)$store->logo !== '' && (string)$store->cover !== '', false, '/dados'),
-            $item('delivery', 'Entrega configurada por bairro', $count('SELECT COUNT(*) FROM delivery_areas WHERE store_id = :s AND active = 1') > 0, false, '/area-de-entrega'),
+            $item('delivery', 'Entrega configurada por bairro', $areas, false, '/area-de-entrega'),
         ];
     }
 

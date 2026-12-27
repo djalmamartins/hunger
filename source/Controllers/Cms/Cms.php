@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Controllers\Cms;
 
 use Source\Catalog\StoreAdmin;
+use Source\Platform\Business;
 use Source\Platform\Modules;
 use Source\Platform\Onboarding;
 use Source\Support\Audit;
@@ -70,7 +71,7 @@ final class Cms extends Desk
         if ($this->open()) {
             $plans = self::rows('SELECT p.*, (SELECT COUNT(*) FROM tenants t WHERE t.plan_id = p.id) AS tenants FROM plans p ORDER BY p.id');
             foreach ($plans as $p) {
-                $p->modules = json_decode($p->modules_json, true) ?: [];
+                $p->modules = Modules::fromJson($p->modules_json);
             }
             $this->render('plans', ['title' => 'Planos', 'current' => 'planos', 'plans' => $plans, 'catalog' => Modules::CATALOG]);
         }
@@ -82,22 +83,58 @@ final class Cms extends Desk
             $id = (int)($data['plan'] ?? 0);
             $row = ['name' => Onboarding::text($data, 'name', 80, 'Dê um nome para o plano.'), 'commission_percent' => Onboarding::percent($data['commission_percent'] ?? '') ?? '0.00',
                 'monthly_price' => Onboarding::money($data['monthly_price'] ?? '', 'Confira a mensalidade.') ?? '0.00', 'active' => empty($data['active']) ? 0 : 1,
-                'modules_json' => json_encode(array_values(array_intersect(array_keys(Modules::CATALOG), array_map('strval', (array)($data['modules'] ?? [])))))];
+                'modules_json' => json_encode(Modules::clean(array_map('strval', (array)($data['modules'] ?? [])))), 'description' => Onboarding::text($data, 'description', 255)];
             if ($id > 0) {
                 if (!$row['active'] && self::row('SELECT 1 AS x FROM plans WHERE active = 1 AND id <> :id LIMIT 1', ['id' => $id]) === null) {
                     throw new ValidationError('Deixe pelo menos um plano disponível para empresas novas.');
                 }
-                self::run('UPDATE plans SET name = :name, commission_percent = :commission_percent, monthly_price = :monthly_price, active = :active, modules_json = :modules_json WHERE id = :id', $row + ['id' => $id]);
+                self::transaction(static function () use ($row, $id): void {
+                    self::run('UPDATE plans SET name = :name, description = :description, commission_percent = :commission_percent, monthly_price = :monthly_price, active = :active, modules_json = :modules_json WHERE id = :id', $row + ['id' => $id]);
+                    (new Modules())->assertStoresCanSell();
+                });
             } else {
                 $code = substr(str_slug((string)$row['name']), 0, 34) ?: 'plano';
                 if (self::row('SELECT id FROM plans WHERE code = :c', ['c' => $code]) !== null) {
                     $code .= '-' . bin2hex(random_bytes(2));
                 }
-                self::run('INSERT INTO plans (code, name, commission_percent, monthly_price, active, modules_json) VALUES (:code, :name, :commission_percent, :monthly_price, :active, :modules_json)', $row + ['code' => $code]);
+                self::run('INSERT INTO plans (code, name, description, commission_percent, monthly_price, active, modules_json) VALUES (:code, :name, :description, :commission_percent, :monthly_price, :active, :modules_json)', $row + ['code' => $code]);
                 $id = (int)self::db()->lastInsertId();
             }
             Audit::record('update', 'plans', $id, null, $row);
         }, 'Plano salvo.');
+    }
+
+    /** O que o Hunger oferece às lojas: o que já funciona, em quais planos está, quem usa e o que ainda é plano. */
+    public function modules(array $data): void
+    {
+        if ($this->open()) {
+            $plans = self::rows('SELECT id, name, modules_json FROM plans WHERE active = 1 ORDER BY id');
+            foreach ($plans as $p) {
+                $p->modules = Modules::fromJson($p->modules_json);
+            }
+            $this->render('modules', ['title' => 'Módulos', 'current' => 'modulos', 'plans' => $plans, 'prices' => (new Modules())->prices(), 'adoption' => (new Business())->adoption(),
+                'companies' => (int)self::row('SELECT COUNT(*) AS n FROM tenants')->n]);
+        }
+    }
+
+    public function savePrices(array $data): void
+    {
+        $this->act($data, '/modulos', function () use ($data): void {
+            $prices = [];
+            foreach (array_keys(Modules::CATALOG) as $k) {
+                $prices[$k] = Onboarding::money(((array)($data['price'] ?? []))[$k] ?? '', 'Confira o preço de ' . Modules::CATALOG[$k][0] . '.');
+            }
+            self::transaction(static fn() => (new Modules())->savePrices($prices));
+        }, 'Preços salvos.');
+    }
+
+    public function business(array $data): void
+    {
+        if ($this->open()) {
+            $b = new Business();
+            $this->render('business', ['title' => 'Negócio', 'current' => 'negocio', 'funnel' => $b->funnel(), 'quiet' => $b->quiet(), 'adoption' => $b->adoption(),
+                'unpriced' => self::row('SELECT 1 AS x FROM plans WHERE active = 1 AND (commission_percent > 0 OR monthly_price > 0) LIMIT 1') === null] + $b->report());
+        }
     }
 
     public function cuisines(array $data): void

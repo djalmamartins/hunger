@@ -9,6 +9,7 @@ use Source\Controllers\Base;
 use Source\Core\Connect;
 use Source\Models\User;
 use Source\Orders\OrderError;
+use Source\Platform\Modules;
 use Source\Support\ValidationError;
 
 /** Base das telas do CMS: só a equipe Hunger entra. */
@@ -102,6 +103,21 @@ abstract class Desk extends Base
             $this->say('warning', $e->getMessage());
         }
         redirect($back);
+    }
+
+    /** Grava tudo ou nada. */
+    protected static function transaction(callable $do): void
+    {
+        $db = self::db();
+        $db->beginTransaction();
+        try {
+            $do();
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            Modules::clear();
+            throw $e;
+        }
     }
 
     /** O link de acesso aparece uma vez, no topo da próxima tela. @param array{name:string,phone:?string,url:?string} $access */

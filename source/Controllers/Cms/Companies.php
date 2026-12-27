@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Cms;
 
+use Source\Platform\Business;
 use Source\Platform\Modules;
 use Source\Platform\Onboarding;
 use Source\Support\Audit;
@@ -41,9 +42,11 @@ final class Companies extends Desk
             return;
         }
         $sales = cents(self::row("SELECT COALESCE(SUM(subtotal - discount), 0) AS v FROM orders WHERE tenant_id = :t AND status = 'completed' AND created_at >= CURDATE() - INTERVAL 30 DAY", ['t' => $t->id])->v);
+        $modules = new Modules();
         $percent = (float)($t->commission_percent ?? $t->plan_commission ?? 0);
         $this->render('company', ['title' => $t->trade_name, 'current' => 'empresas', 'tenant' => $t, 'stores' => self::rows('SELECT * FROM stores WHERE tenant_id = :t ORDER BY name', ['t' => $t->id]),
-            'plans' => self::rows('SELECT * FROM plans WHERE active = 1 OR id = :p ORDER BY id', ['p' => (int)$t->plan_id]), 'modules' => (new Modules())->forTenant((int)$t->id), 'catalog' => Modules::CATALOG,
+            'plans' => self::rows('SELECT * FROM plans WHERE active = 1 OR id = :p ORDER BY id', ['p' => (int)$t->plan_id]), 'modules' => $modules->forTenant((int)$t->id), 'planModules' => $modules->planModules((int)$t->id),
+            'prices' => $modules->prices(), 'cost' => (new Business())->companies()[(int)$t->id],
             'sales' => $sales, 'percent' => $percent, 'commission' => (int)round($sales * $percent / 100)]);
     }
 
@@ -57,9 +60,11 @@ final class Companies extends Desk
     {
         $this->change($data, function (object $t) use ($data): void {
             $row = (new Onboarding())->company($data, null, (int)$t->id);
-            self::run('UPDATE tenants SET ' . implode(', ', array_map(static fn(string $k): string => "{$k} = :{$k}", array_keys($row))) . ' WHERE id = :id', $row + ['id' => $t->id]);
-            Modules::clear();
-            Audit::record('update', 'tenants', (int)$t->id, array_intersect_key((array)$t, $row), $row);
+            self::transaction(static function () use ($t, $row): void {
+                self::run('UPDATE tenants SET ' . implode(', ', array_map(static fn(string $k): string => "{$k} = :{$k}", array_keys($row))) . ' WHERE id = :id', $row + ['id' => $t->id]);
+                (new Modules())->assertStoresCanSell();
+                Audit::record('update', 'tenants', (int)$t->id, array_intersect_key((array)$t, $row), $row);
+            });
         }, 'Empresa salva.');
     }
 
@@ -77,6 +82,10 @@ final class Companies extends Desk
 
     public function modules(array $data): void
     {
-        $this->change($data, fn(object $t) => (new Modules())->save((int)$t->id, array_map('strval', (array)($data['modules'] ?? []))), 'Módulos salvos.');
+        $this->change($data, fn(object $t) => self::transaction(static function () use ($t, $data): void {
+            $modules = new Modules();
+            $modules->save((int)$t->id, array_map('strval', (array)($data['modules'] ?? [])));
+            $modules->assertStoresCanSell();
+        }), 'Módulos salvos. Já vale no painel, no site e nos aplicativos.');
     }
 }
