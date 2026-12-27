@@ -12,6 +12,7 @@ use Source\Services\AccessLinks;
 use Source\Services\Accounts;
 use Source\Support\Audit;
 use Source\Support\Documents;
+use Source\Support\MapPoint;
 use Source\Support\Surface;
 use Source\Support\ValidationError;
 
@@ -49,7 +50,7 @@ final class Onboarding
             $uuid = $this->uuid();
             $storeId = $this->insert('stores', ['uuid' => $uuid, 'tenant_id' => $tenantId, 'slug' => $this->slug('stores', (string)$name), 'name' => $name, 'kind' => $kind,
                 'cuisine_id' => (int)$cuisine->fetchColumn() ?: null, 'phone' => self::phone($d['phone'] ?? ''), 'street' => self::text($d, 'street', 160), 'number' => self::text($d, 'number', 20),
-                'district' => self::text($d, 'district', 80), 'status' => 'draft'] + $place);
+                'district' => self::text($d, 'district', 80), 'status' => 'draft'] + $place + MapPoint::parse((string)($d['point'] ?? '')));
             Audit::record('create', 'stores', $storeId, null, ['name' => $name, 'status' => 'draft']);
             if ($tenant === null) {
                 $access = $this->grant($tenantId, null, 'dono', (string)($d['owner_name'] ?? ''), (string)($d['owner_email'] ?? ''), (string)($d['owner_phone'] ?? ''));
@@ -146,6 +147,7 @@ final class Onboarding
             $item('area', 'Bairros atendidos ou retirada na loja', (int)$store->accepts_pickup === 1 || $areas, true, '/area-de-entrega'),
             $item('menu', 'Pelo menos um produto disponível', $count('SELECT COUNT(*) FROM products WHERE store_id = :s AND available = 1 AND deleted_at IS NULL') > 0, true, '/cardapio'),
             $item('photos', 'Logo e foto de capa', (string)$store->logo !== '' && (string)$store->cover !== '', false, '/dados'),
+            $item('point', 'Ponto da loja no mapa', $store->lat !== null, false, '/dados'),
             $item('delivery', 'Entrega configurada por bairro', $areas, false, '/area-de-entrega'),
         ];
     }
