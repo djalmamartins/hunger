@@ -1,0 +1,107 @@
+import { api, brand, Button, errorText, Icon, money, Notice, Photo, plural, Text, useConfirm, useTheme } from '@hunger/shared';
+import { useState } from 'react';
+import { Linking, View } from 'react-native';
+
+import { useDesk } from './desk';
+import type { Ride } from './types';
+
+/** Endereço do próximo ponto: a loja antes da retirada, o cliente depois. */
+export function destination(ride: Ride): string {
+  const place = ride.status === 'ready' ? [ride.store.address, ride.store.district] : [ride.customer.address, ride.customer.district];
+  return [...place, ride.store.city, ride.store.state].filter(Boolean).join(', ');
+}
+
+export const openGoogleMaps = (ride: Ride) => Linking.openURL(`https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destination(ride))}`);
+export const openWaze = (ride: Ride) => Linking.openURL(`https://waze.com/ul?navigate=yes&q=${encodeURIComponent(destination(ride))}`);
+
+export function Route({ ride }: { ride: Ride }) {
+  const theme = useTheme();
+  const point = (title: string, name: string, lines: (string | null)[], end?: boolean) => (
+    <View style={{ flexDirection: 'row', gap: 13 }}>
+      <View style={{ alignItems: 'center', width: 16 }}>
+        <View style={{ width: 14, height: 14, borderRadius: 7, marginTop: 3, backgroundColor: end ? 'transparent' : brand.yellow, borderWidth: end ? 4 : 0, borderColor: brand.yellow }} />
+        {end ? null : <View style={{ flex: 1, width: 2, marginVertical: 4, backgroundColor: '#55565F' }} />}
+      </View>
+      <View style={{ flex: 1, paddingBottom: end ? 0 : 14 }}>
+        <Text size={12.5} soft>{title}</Text>
+        <Text size={15} weight="semibold">{name}</Text>
+        {lines.filter(Boolean).map((l) => <Text key={l} size={13.5} color={theme.textSoft}>{l}</Text>)}
+      </View>
+    </View>
+  );
+  const city = `${ride.store.city}/${ride.store.state}`;
+  return (
+    <View>
+      {point('Retirar na loja', ride.store.name, [ride.store.address, [ride.store.district, city].filter(Boolean).join(' – ')])}
+      {point('Entregar para', ride.customer.name, [ride.customer.address, [ride.customer.district, city].filter(Boolean).join(' – ')], true)}
+    </View>
+  );
+}
+
+export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: string) => void }) {
+  const theme = useTheme();
+  const confirm = useConfirm();
+  const { reload } = useDesk();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const isNew = ride.charge === null && ride.status === 'ready';
+
+  const act = async (action: 'accept' | 'refuse' | 'advance') => {
+    if (action === 'advance' && ride.status === 'delivering') {
+      const ok = await confirm({ title: 'Entregou o pedido?', text: ride.charge ? `Confirme também o recebimento de ${money(ride.charge.total)} (${ride.charge.payment.toLowerCase()}).` : undefined, confirm: 'Sim, entreguei', cancel: 'Ainda não' });
+      if (!ok) return;
+    }
+    setBusy(action);
+    setError(null);
+    try {
+      const result = await api<{ status: string }>(`/courier/rides/${ride.id}/${action}`, {});
+      await reload();
+      onMoved?.(result.status);
+    } catch (e) {
+      setError(errorText(e));
+      reload();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <View style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 18, padding: 15, gap: 14 }}>
+      <View style={{ flexDirection: 'row', gap: 13 }}>
+        <Photo url={ride.store.logo} size={64} />
+        <View style={{ flex: 1 }}>
+          <Text size={16.5} weight="semibold" numberOfLines={1}>{ride.store.name}</Text>
+          <Text size={13} soft>#{ride.number} · {plural(ride.items.reduce((n, i) => n + i.quantity, 0), 'item', 'itens')}</Text>
+          <Text size={13} soft numberOfLines={2}>{ride.items.map((i) => (i.quantity > 1 ? `${i.quantity}x ${i.name}` : i.name)).join(' + ')}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text size={11.5} soft>Você ganha</Text>
+          <Text size={17} weight="bold">{money(ride.earning)}</Text>
+        </View>
+      </View>
+      <Route ride={ride} />
+      {ride.charge ? (
+        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: theme.muted, borderRadius: 12, padding: 12 }}>
+          <Icon name="wallet" size={20} color={brand.yellow} />
+          <Text size={13.5} weight="medium" style={{ flex: 1 }}>Receber {money(ride.charge.total)} · {ride.charge.payment}{ride.charge.change_for ? ` · levar troco para ${money(ride.charge.change_for)}` : ''}</Text>
+        </View>
+      ) : null}
+      {ride.notes ? <Text size={13.5} soft>Observação: {ride.notes}</Text> : null}
+      <Notice kind="error" text={error} />
+      {isNew ? (
+        <View style={{ flexDirection: 'row', gap: 11 }}>
+          <Button label="Recusar" kind="quiet" busy={busy === 'refuse'} disabled={!!busy && busy !== 'refuse'} onPress={() => act('refuse')} style={{ flex: 1 }} />
+          <Button label="Aceitar" busy={busy === 'accept'} disabled={!!busy && busy !== 'accept'} onPress={() => act('accept')} style={{ flex: 1.3 }} />
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', gap: 11 }}>
+            <Button label="Ver rota" icon="map" kind="quiet" onPress={() => openGoogleMaps(ride)} style={{ flex: 1 }} />
+            {(ride.status === 'ready' ? ride.store.phone : ride.customer.phone) ? <Button label="Ligar" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${ride.status === 'ready' ? ride.store.phone : ride.customer.phone}`)} style={{ flex: 1 }} /> : null}
+          </View>
+          <Button label={ride.status === 'ready' ? 'Retirei o pedido' : 'Entreguei'} busy={busy === 'advance'} onPress={() => act('advance')} />
+        </>
+      )}
+    </View>
+  );
+}

@@ -1,0 +1,50 @@
+# Aplicativos do Hunger
+
+Dois aplicativos para iOS e Android, em React Native (Expo SDK 58), usando a API `/api/v1` do próprio Hunger.
+
+| Pasta | O que é |
+|---|---|
+| `cliente/` | Lojas, busca, carrinho, pedido, acompanhamento, avaliação, endereços e favoritos |
+| `entregador/` | Inscrição com fotos, corridas, rota, ganhos |
+| `shared/` | O que os dois usam: marca, componentes, login, conexão com a API |
+
+## Abrir no celular (laboratório)
+
+No Terminal do Mac, com o CodeLab ligado e o celular na mesma rede Wi-Fi:
+
+```bash
+cd apps                # dentro da pasta do projeto
+npm install            # só na primeira vez
+npm run cliente        # ou: npm run entregador
+```
+
+Instale o Expo Go no celular e leia o QR Code que aparece. Para abrir no simulador do Mac, tecle `i` (iPhone) ou `a` (Android).
+
+O celular não conhece `www.hunger.lab`. Por isso o comando liga também um repassador na porta 8787, que entrega ao CodeLab somente a API e as fotos. O aplicativo acha o endereço sozinho.
+
+## Conferir
+
+```bash
+npm run typecheck
+npm test
+npm run bundle         # gera o código final de iOS e Android
+```
+
+As regras da API são testadas no projeto principal, em `tests/integration/ApiTest.php`.
+
+## Regras
+
+- Preço, taxa e desconto vêm sempre do servidor. O total do carrinho é só uma prévia.
+- O pedido leva uma chave própria: repetir o envio depois de uma queda de internet não cria outro.
+- O login fica no cofre do aparelho (Keychain e Keystore) e vale 90 dias a partir do último uso.
+- O entregador só vê nome, telefone e endereço do cliente entre o aceite e a entrega.
+- Dependência nova: use `npx expo install <pacote>` dentro da pasta do aplicativo, para pegar a versão certa.
+
+## Falta para publicar nas lojas
+
+1. Contas da Apple (Apple Developer) e do Google (Play Console), em nome da empresa.
+2. Domínio do Hunger no ar, com HTTPS. O endereço entra na variável `EXPO_PUBLIC_API_URL` ao gerar a versão final.
+3. Avisos com o aplicativo fechado (pedido a caminho, corrida nova): dependem das contas acima. Hoje cada tela se atualiza sozinha enquanto o aplicativo está aberto.
+4. Mapa com a posição do entregador: depende de escolher o provedor de mapa. Hoje a rota abre no Google Maps ou no Waze.
+5. Pagamento pelo aplicativo: depende do provedor de pagamento. Hoje é na entrega.
+6. Textos finais dos termos de uso e da política de privacidade.

@@ -1,0 +1,16 @@
+export type CourierStatus = 'none' | 'draft' | 'pending' | 'approved' | 'rejected' | 'blocked';
+export type DocumentKind = 'selfie' | 'license' | 'vehicle';
+export type Profile = {
+  name: string; status: CourierStatus; online: boolean; note: string | null; cities: string[];
+  signup: { vehicle: string; city: string | null; document: string | null; birth_date: string | null; plate: string | null; license_number: string | null; license_expires_on: string | null; pix_key: string | null };
+  documents: DocumentKind[]; missing: { key: string; label: string }[]; applied_at: string | null;
+};
+export type Ride = {
+  id: string; number: number; status: 'ready' | 'delivering' | 'completed'; earning: number;
+  items: { name: string; options: string | null; quantity: number }[];
+  store: { name: string; logo: string | null; phone: string | null; address: string; district: string | null; city: string; state: string };
+  customer: { name: string; phone: string | null; address: string | null; district: string | null };
+  charge: { total: number; payment: string; change_for: number | null } | null; notes: string | null; completed_at: string | null;
+};
+export type Earnings = { today: number; today_cents: number; total: number; week: { day: string; cents: number; n: number }[] };
+export type Desk = { online: boolean; available: Ride[]; mine: Ride[]; earnings: Earnings };

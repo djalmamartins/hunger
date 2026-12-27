@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Hunger Entregador",
+    "slug": "hunger-entregador",
+    "version": "0.1.0",
+    "scheme": "hungerentregador",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0C0C0E",
+    "ios": { "bundleIdentifier": "br.com.hunger.entregador", "supportsTablet": false, "config": { "usesNonExemptEncryption": false } },
+    "android": { "package": "br.com.hunger.entregador", "permissions": ["android.permission.VIBRATE"], "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#FFC400" } },
+    "web": { "output": "single" },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 220, "backgroundColor": "#0C0C0E" }],
+      ["expo-image-picker", { "cameraPermission": "O Hunger usa a câmera para fotografar você e os documentos da sua inscrição.", "photosPermission": "O Hunger usa a foto que você escolher para enviar os documentos da sua inscrição.", "microphonePermission": false }]
+    ]
+  }
+}

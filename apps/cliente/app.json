@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Hunger",
+    "slug": "hunger",
+    "version": "0.1.0",
+    "scheme": "hunger",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "br.com.hunger.cliente", "supportsTablet": false, "config": { "usesNonExemptEncryption": false } },
+    "android": { "package": "br.com.hunger.cliente", "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#171717" } },
+    "web": { "output": "single" },
+    "plugins": ["expo-router", "expo-secure-store", ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 220, "backgroundColor": "#171717" }]]
+  }
+}

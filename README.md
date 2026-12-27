@@ -9,7 +9,7 @@ Plataforma de delivery: site do cliente, painel do restaurante, aplicativo do en
 | `painel.hunger.lab` | Restaurante: pedidos em tempo real, cardápio, vendas, equipe |
 | `entregador.hunger.lab` | Entregador: corridas, rota, ganhos (instalável no celular) |
 | `cms.hunger.lab` | Equipe Hunger: lojas, módulos, entregadores, contatos, site |
-| `/api/v1` | Integrações e futuros aplicativos nativos |
+| `/api/v1` | Aplicativos de iOS e Android (pasta `apps/`) e integrações |
 
 ## Rodar no CodeLab
 
