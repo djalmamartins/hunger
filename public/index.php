@@ -61,6 +61,7 @@ $route->post('/orders', 'Customer:place');
 $route->get('/orders/{id}', 'Customer:show');
 $route->post('/orders/{id}/cancel', 'Customer:cancel');
 $route->post('/orders/{id}/coming', 'Customer:coming');
+$route->post('/orders/{id}/paid', 'Customer:paid');
 $route->post('/orders/{id}/review', 'Customer:review');
 $route->get('/addresses', 'Customer:addresses');
 $route->post('/addresses', 'Customer:addAddress');
@@ -109,6 +110,7 @@ switch (Surface::current()) {
         $route->post('/pedidos/{id}/entregador', 'Painel:callCourier');
         $route->post('/pedidos/{id}/codigo', 'Painel:handoff');
         $route->post('/pedidos/{id}/problema', 'Painel:deliveryIssue');
+        $route->post('/pedidos/{id}/pix', 'Painel:orderPix');
         $route->get('/cardapio', 'Painel:menu');
         $route->post('/cardapio', 'Painel:menuAct');
         $route->get('/cardapio/produto', 'Painel:productForm');

@@ -18,6 +18,12 @@ test('cada etapa avisa uma vez só', () => {
   assert.deepEqual(compare(first.known, [order('confirmed')]).alerts, []);
 });
 
+test('pedido com Pix por pagar avisa que falta pagar', () => {
+  const pix = { state: 'waiting' as const, message: '', amount: 1, receiver: 'LOJA', code: 'x', expires_at: '', can_claim: true };
+  assert.equal(alertFor({ ...order('new'), pix }).title, 'Falta só o Pix!');
+  assert.equal(alertFor({ ...order('new'), pix: { ...pix, state: 'checking', code: null } }).title, 'Pedido enviado!');
+});
+
 test('pedido visto pela primeira vez só é anotado', () => {
   const { known, alerts } = compare({}, [order('completed')]);
   assert.deepEqual(alerts, []);

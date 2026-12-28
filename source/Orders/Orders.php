@@ -17,6 +17,7 @@ final class Orders extends TenantRepository
     /** Quadro: pedidos em aberto do dia, com itens. @return list<object> */
     public function board(string $type = '', string $q = ''): array
     {
+        (new PixPayments($this->db()))->expire();
         [$scope, $bind] = $this->storeScope('o');
         $sql = "SELECT o.*, u.name AS courier_name FROM orders o LEFT JOIN couriers c ON c.id = o.courier_id LEFT JOIN users u ON u.id = c.user_id
             WHERE {$scope} AND o.status IN ('new','confirmed','preparing','ready','delivering')";
@@ -31,7 +32,7 @@ final class Orders extends TenantRepository
         }
         $stmt = $this->db()->prepare($sql . ' ORDER BY o.created_at');
         $stmt->execute($bind);
-        $orders = $this->withItems($stmt->fetchAll());
+        $orders = (new PixPayments($this->db()))->attach($this->withItems($stmt->fetchAll()));
         $calls = (new Dispatch($this->db()))->states($orders);
         $issues = (new Issues($this->db()))->open($orders);
         foreach ($orders as $o) {
@@ -54,6 +55,29 @@ final class Orders extends TenantRepository
             $o->failure = $failed[(int)$o->id] ?? null;
         }
         return array_values(array_filter($orders, static fn(object $o): bool => in_array($o->failure?->goods, ['pending', 'return'], true)));
+    }
+
+    /** Pix de pedido cancelado que a loja ainda precisa conferir ou devolver. @return list<object> */
+    public function refunds(): array
+    {
+        [$scope, $bind] = $this->storeScope('p');
+        $stmt = $this->db()->prepare("SELECT o.* FROM order_payments p JOIN orders o ON o.id = p.order_id WHERE {$scope} AND p.refund IN ('check','due') ORDER BY o.created_at");
+        $stmt->execute($bind);
+        return (new PixPayments($this->db()))->attach($stmt->fetchAll());
+    }
+
+    /** A loja conferiu a conta: o Pix caiu, não caiu, ou foi devolvido. */
+    public function pix(string $uuid, string $do, int $userId): void
+    {
+        $order = $this->find($uuid) ?? throw new OrderError('Pedido não encontrado.');
+        $pix = new PixPayments($this->db());
+        match ($do) {
+            'confirm' => $pix->confirm($order, $userId),
+            'missing' => $pix->missing($order, $userId),
+            'refunded' => $pix->refunded($order, $userId),
+            default => throw new OrderError('Ação desconhecida.'),
+        };
+        Audit::record('update', 'order_payments', (int)$order->id, ['situacao' => $order->pix->state], ['acao' => $do, 'valor' => $do === 'refunded' ? $order->pix->refund_amount : $order->pix->amount]);
     }
 
     /** O que a loja resolve num problema de entrega: encerrar, pedir o pedido de volta ou não, e confirmar que ele voltou. */
@@ -98,7 +122,7 @@ final class Orders extends TenantRepository
         if (!$order) {
             return null;
         }
-        $order = $this->withItems([$order])[0];
+        $order = (new PixPayments($this->db()))->attach($this->withItems([$order]))[0];
         $events = $this->db()->prepare('SELECT e.*, u.name AS user_name FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = :o ORDER BY e.id');
         $events->execute(['o' => $order->id]);
         $order->events = $events->fetchAll();
@@ -124,10 +148,14 @@ final class Orders extends TenantRepository
     /** Muda quando qualquer pedido da loja muda ou quando a corrida passa para outro entregador: o painel só recarrega quando este valor é outro. */
     public function stamp(): string
     {
+        (new PixPayments($this->db()))->expire();
         [$scope, $bind] = $this->storeScope();
         $stmt = $this->db()->prepare("SELECT CONCAT(COUNT(*), '-', COALESCE(MAX(updated_at), '')) FROM orders WHERE {$scope}");
         $stmt->execute($bind);
         $changed = (string)$stmt->fetchColumn();
+        $stmt = $this->db()->prepare("SELECT MAX(updated_at) FROM order_payments WHERE {$scope}");
+        $stmt->execute($bind);
+        $changed .= $stmt->fetchColumn();
         $stmt = $this->db()->prepare("SELECT id, store_id, status, courier_id, courier_called_at, courier_pool FROM orders WHERE {$scope} AND status = 'ready' AND courier_id IS NULL AND courier_called_at IS NOT NULL ORDER BY id");
         $stmt->execute($bind);
         $calls = array_map(static fn(array $c): string => $c['state'] . $c['courier_id'], (new Dispatch($this->db()))->states($stmt->fetchAll()));
@@ -211,6 +239,9 @@ final class Orders extends TenantRepository
         if ($proof === null && ($kind = Handoff::required($order, $to)) !== null) {
             throw new OrderError($kind === Handoff::PICKUP ? 'Confira o código do entregador para liberar o pedido.' : 'Este pedido só é concluído com o código do cliente.', 'code_required');
         }
+        if ($to !== Status::CANCELLED && Status::prepaid($order) && $order->payment_status !== 'paid') {
+            throw new OrderError('Confira se o Pix caiu antes de confirmar este pedido.', 'pix_pending');
+        }
         $extra = $to === Status::COMPLETED ? ", payment_status = 'paid'" : '';
         $bind = ['id' => $order->id, 'to' => $to, 'from' => $order->status];
         if ($to === Status::CANCELLED) {
@@ -228,6 +259,9 @@ final class Orders extends TenantRepository
         }
         $db->prepare('INSERT INTO order_events (order_id, status, note, user_id) VALUES (:o, :s, :n, :u)')
             ->execute(['o' => $order->id, 's' => $to, 'n' => $bind['reason'] ?? $proof, 'u' => $userId]);
+        if ($to === Status::CANCELLED && Status::prepaid($order)) {
+            (new PixPayments($db))->cancelled((int)$order->id);
+        }
         if ($to === Status::READY && $order->type === 'delivery') {
             // Loja que entrega com a própria equipe não precisa chamar pedido por pedido.
             $db->prepare("UPDATE orders o JOIN stores s ON s.id = o.store_id AND s.own_delivery = 1 SET o.courier_pool = 'store', o.courier_called_at = NOW()

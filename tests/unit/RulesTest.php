@@ -78,4 +78,22 @@ final class RulesTest extends TestCase
             self::assertStringContainsString("\"{$name}\"", $list[1] ?? '', $name);
         }
     }
+
+    /** Exemplo do manual do Banco Central. */
+    public function testPixCodeMatchesTheOfficialExample(): void
+    {
+        self::assertSame('00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D',
+            \Source\Orders\PixCode::build('123e4567-e12b-12d1-a456-426655440000', 'Fulano de Tal', 'BRASILIA', null));
+    }
+
+    public function testPixKeyHasToMatchItsType(): void
+    {
+        $key = [\Source\Orders\PixCode::class, 'key'];
+        self::assertSame('+5531999990000', $key('phone', '(31) 99999-0000'));
+        self::assertSame('+5531999990000', $key('phone', '+55 31 99999-0000'));
+        self::assertSame('loja@teste.lab', $key('email', ' Loja@teste.lab '));
+        self::assertNull($key('phone', '3133330000'));
+        self::assertNull($key('random', '123'));
+        self::assertNull($key('', '52998224725'));
+    }
 }

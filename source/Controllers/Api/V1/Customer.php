@@ -13,6 +13,7 @@ use Source\Models\User;
 use Source\Orders\Checkout;
 use Source\Orders\CustomerOrders;
 use Source\Orders\OrderError;
+use Source\Orders\PixPayments;
 use Source\Orders\Status;
 use Source\Platform\Commission;
 use Source\Support\ValidationError;
@@ -38,13 +39,20 @@ final class Customer extends Endpoint
             'arrival' => $arrival ? ['arrived_at' => self::at($arrival->arrived_at), 'wait_until' => self::at($arrival->wait_until), 'message' => $arrival->message, 'coming_at' => self::at($arrival->coming_at)] : null, 'type' => $o->type, 'steps' => $steps,
             'store' => ['slug' => $o->store_slug, 'name' => $o->store, 'logo' => $o->store_logo ? asset($o->store_logo) : null, 'phone' => $o->store_phone ?? null],
             'items' => self::items($o), 'subtotal' => cents($o->subtotal), 'fee' => cents($o->delivery_fee), 'discount' => cents($o->discount), 'total' => cents($o->total), 'split' => Commission::splitLines($o, $o->store),
-            'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null, 'notes' => $o->notes, 'cancel_reason' => $o->cancel_reason,
+            'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'pix' => self::pix($o), 'change_for' => $o->change_for !== null ? cents($o->change_for) : null, 'notes' => $o->notes, 'cancel_reason' => $o->cancel_reason,
             'eta' => [self::at(date('Y-m-d H:i:s', strtotime($o->created_at) + 60 * (int)$o->eta_min)), self::at(date('Y-m-d H:i:s', strtotime($o->created_at) + 60 * (int)$o->eta_max))],
             'address' => $o->street !== null ? ['street' => $o->street, 'number' => $o->address_number, 'complement' => $o->complement, 'district' => $o->district, 'city' => $o->city, 'state' => $o->state] : null,
             'delivery_code' => $o->delivery_code,
             'tracking' => (new Tracking(Connect::getInstance()))->forOrder($o),
             'courier' => !empty($o->courier_name) ? explode(' ', $o->courier_name)[0] : null, 'rating' => isset($o->rating) ? (int)$o->rating : null,
             'can_cancel' => $o->status === Status::NEW, 'can_review' => property_exists($o, 'rating') && $o->rating === null && $o->status === Status::COMPLETED];
+    }
+
+    /** O código só vai enquanto ainda é para pagar. */
+    private static function pix(object $o): ?array
+    {
+        return $o->pix === null ? null : ['state' => $o->pix->state, 'message' => PixPayments::message($o, $o->store), 'amount' => cents($o->pix->amount), 'receiver' => $o->pix->receiver,
+            'code' => $o->pix->state === 'waiting' ? $o->pix->code : null, 'expires_at' => self::at($o->pix->expires_at), 'can_claim' => PixPayments::canClaim($o)];
     }
 
     public function quote(array $data): void
@@ -106,6 +114,16 @@ final class Customer extends Endpoint
         $this->run(function () use ($data): array {
             $user = $this->user();
             (new Issues(Connect::getInstance()))->coming($this->order($user, $data));
+            return self::view($this->order($user, $data));
+        });
+    }
+
+    /** "Já paguei". Só avisa a loja: quem diz que o dinheiro caiu é ela. */
+    public function paid(array $data): void
+    {
+        $this->run(function () use ($data): array {
+            $user = $this->user();
+            (new PixPayments(Connect::getInstance()))->claim($this->order($user, $data));
             return self::view($this->order($user, $data));
         });
     }

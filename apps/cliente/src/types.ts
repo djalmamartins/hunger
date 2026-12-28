@@ -28,6 +28,11 @@ export type Quote = { subtotal: number; fee: number; discount: number; total: nu
 export type Status = 'new' | 'confirmed' | 'preparing' | 'ready' | 'delivering' | 'completed' | 'cancelled';
 /** Existe com o entregador na porta. `wait_until` e `message` só vêm quando ele abriu um problema. */
 export type Arrival = { arrived_at: string; wait_until: string | null; message: string | null; coming_at: string | null };
+/** Pix pago antes do preparo. `code` só vem enquanto é para pagar; `message` explica a situação. */
+export type Pix = {
+  state: 'waiting' | 'checking' | 'paid' | 'lapsed' | 'check' | 'not_found' | 'review' | 'due' | 'done' | 'denied';
+  message: string; amount: number; receiver: string; code: string | null; expires_at: string; can_claim: boolean;
+};
 /** Para onde vai o que o cliente paga. `cents` é nulo quando a loja entrega com gente dela e combina o pagamento. */
 export type SplitLine = { label: string; cents: number | null; note: string | null };
 export type Order = {
@@ -40,4 +45,5 @@ export type Order = {
   at_door?: boolean; arrival?: Arrival | null;
   /** O entregador foi até lá e a entrega não se concluiu; o `status` é "cancelled". */
   failed?: boolean;
+  pix?: Pix | null;
 };

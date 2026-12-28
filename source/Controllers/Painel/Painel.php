@@ -132,6 +132,7 @@ final class Painel extends Base
         $vars = ['title' => 'Pedidos', 'current' => 'pedidos', 'board' => $board, 'selected' => $selected, 'type' => $type, 'q' => $q, 'stamp' => $repo->stamp(),
             'canManage' => Access::can('store.orders.manage', $this->user), 'canCounter' => $this->hasModule('balcao')];
         $vars['returning'] = $repo->returning();
+        $vars['refunds'] = $repo->refunds();
         $vars['team'] = $vars['canManage'] && (new StoreTeam())->members() !== [];
         $vars['codes'] = $vars['canManage'] ? $repo->codes(array_filter([...$board, $selected])) : [];
         $this->render('orders', $vars);
@@ -199,6 +200,15 @@ final class Painel extends Base
         $do = (string)($data['do'] ?? '');
         $this->act($data, 'pedidos', '/pedidos' . ($do === 'close' ? '?aberto=nenhum' : ''), fn() => (new Orders())->issue($id, $do, $this->user->id),
             match ($do) { 'close' => 'Entrega encerrada. Diga se o pedido volta para a loja.', 'return' => 'O entregador vai trazer o pedido de volta.', 'received' => 'Volta confirmada.', default => 'O entregador foi avisado de que não precisa voltar.' }, 'store.orders.manage');
+    }
+
+    /** Pix pelo aplicativo: a loja confere a conta dela e diz se caiu ou se já devolveu. */
+    public function orderPix(array $data): void
+    {
+        $id = (string)$data['id'];
+        $do = (string)($data['do'] ?? '');
+        $this->act($data, 'pedidos', '/pedidos?aberto=' . rawurlencode($id), fn() => (new Orders())->pix($id, $do, $this->user->id),
+            match ($do) { 'missing' => 'O cliente foi avisado de que o Pix não foi encontrado.', 'refunded' => 'Devolução registrada. O cliente foi avisado.', default => 'Pix confirmado.' }, 'store.orders.manage');
     }
 
     public function callCourier(array $data): void
@@ -291,7 +301,7 @@ final class Painel extends Base
     {
         if ($this->open('financeiro')) {
             $this->render('finance', ['title' => 'Financeiro', 'current' => 'financeiro', 'days' => $this->days(), 'r' => (new Metrics())->period($this->days()),
-                'share' => (new Metrics())->share($this->days(), $this->admin->commission())]);
+                'share' => (new Metrics())->share($this->days(), $this->admin->commission()), 'pix' => (new Metrics())->pix($this->days(), $this->admin->commission())]);
         }
     }
 

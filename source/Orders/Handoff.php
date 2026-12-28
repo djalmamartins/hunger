@@ -155,8 +155,8 @@ final class Handoff
     {
         Orders::transition($this->db, $order, $to, $userId, null, $note);
         if ($to === Status::COMPLETED) {
-            $received = $received === null || $received === '' ? $order->payment_method : $received;
-            if (!isset(Status::PAYMENTS[$received])) {
+            $received = Status::prepaid($order) || $received === null || $received === '' ? $order->payment_method : $received;
+            if (!isset(Status::RECEIVED[$received]) || ($received === PixPayments::METHOD && !Status::prepaid($order))) {
                 throw new OrderError('Escolha como o pagamento foi recebido.');
             }
             $this->db->prepare('UPDATE orders SET received_method = :m WHERE id = :id')->execute(['m' => $received, 'id' => $order->id]);

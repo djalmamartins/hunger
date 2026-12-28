@@ -35,7 +35,8 @@ export type Ride = {
   customer: { name: string; phone: string | null; address: string | null; district: string | null; point: Point | null };
   /** O entregador fala este código na loja, que libera o pedido. Só entre o aceite e a retirada. */
   pickup_code: string | null;
-  charge: { total: number; payment: string; payment_method: PaymentMethod; change_for: number | null } | null; notes: string | null; completed_at: string | null;
+  /** `paid`: o cliente já pagou pelo aplicativo e não há nada a cobrar. */
+  charge: { total: number; payment: string; payment_method: PaymentMethod | 'pix_online'; change_for: number | null; paid?: boolean } | null; notes: string | null; completed_at: string | null;
   /** Ausentes no servidor que ainda não trata problema na entrega. */
   at_door?: boolean; arrived_at?: string | null; customer_coming_at?: string | null; issue_reasons?: (Reason & { danger: boolean })[]; issue?: Issue | null; result?: Result | null;
   /** Só nas concluídas: motivos para 1 ou 2 estrelas, ou nulo quando não dá mais para avaliar. */

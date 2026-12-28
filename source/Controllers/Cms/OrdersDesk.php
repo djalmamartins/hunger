@@ -8,6 +8,7 @@ use Source\Delivery\Issues;
 use Source\Orders\Handoff;
 use Source\Orders\OrderError;
 use Source\Orders\Orders;
+use Source\Orders\PixPayments;
 use Source\Orders\Status;
 use Source\Support\Audit;
 use Source\Support\ValidationError;
@@ -20,6 +21,7 @@ final class OrdersDesk extends Desk
         if (!$this->open()) {
             return;
         }
+        (new PixPayments(self::db()))->expire();
         $q = self::query('q');
         $status = self::query('situacao', 20);
         $where = '1 = 1';
@@ -56,7 +58,7 @@ final class OrdersDesk extends Desk
             $this->missing('Pedido não encontrado.', '/pedidos');
             return;
         }
-        $o = Orders::attachItems(self::db(), [$o])[0];
+        $o = (new PixPayments(self::db()))->attach(Orders::attachItems(self::db(), [$o]))[0];
         $this->render('order', ['title' => 'Pedido #' . $o->number, 'current' => 'pedidos', 'o' => $o,
             'events' => self::rows('SELECT e.*, u.name AS user_name FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = :o ORDER BY e.id', ['o' => $o->id]),
             'issue' => (new Issues(self::db()))->open([$o])[(int)$o->id] ?? null, 'failure' => (new Issues(self::db()))->failed([$o])[(int)$o->id] ?? null,
@@ -69,6 +71,7 @@ final class OrdersDesk extends Desk
             'release' => $this->release($data),
             'handoff' => $this->handoff($data),
             'issue-close', 'issue-resolve', 'issue-review', 'issue-received' => $this->issue($data),
+            'pix-refund', 'pix-deny' => $this->pix($data),
             default => $this->cancel($data),
         };
     }
@@ -113,6 +116,17 @@ final class OrdersDesk extends Desk
             };
             Audit::record('update', 'delivery_issues', (int)$o->id, null, ['acao' => $data['do'], 'culpa' => $fault, 'nota' => $note]);
         }, 'Entrega atualizada.');
+    }
+
+    /** Pedido pago que não foi entregue: uma pessoa decide se o dinheiro volta. Dá para rever uma negativa. */
+    private function pix(array $data): void
+    {
+        $this->act($data, '/pedidos/' . (string)($data['id'] ?? ''), function () use ($data): void {
+            $o = $this->find($data) ?? throw new ValidationError('Pedido não encontrado.');
+            $note = (string)($data['note'] ?? '');
+            (new PixPayments(self::db()))->decide($o, $data['do'] === 'pix-refund', $note, $this->user->id);
+            Audit::record('update', 'order_payments', (int)$o->id, null, ['acao' => $data['do'], 'motivo' => $note]);
+        }, 'Decisão registrada. O cliente e a loja veem o resultado.');
     }
 
     private function cancel(array $data): void

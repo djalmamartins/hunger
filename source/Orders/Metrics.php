@@ -84,7 +84,7 @@ final class Metrics extends TenantRepository
             'sum' => $this->row("SELECT COUNT(CASE WHEN status <> 'cancelled' THEN 1 END) AS n, COUNT(CASE WHEN status = 'cancelled' THEN 1 END) AS cancelled,
                 COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total END), 0) AS total, COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN discount END), 0) AS discount,
                 COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN delivery_fee END), 0) AS fees,
-                COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total END), 0) AS received FROM orders {$where}"),
+                COALESCE(SUM(CASE WHEN payment_status = 'paid' AND status <> 'cancelled' THEN total END), 0) AS received FROM orders {$where}"),
             'payments' => $this->rows("SELECT payment_method AS k, COUNT(*) AS n, SUM(total) AS v FROM orders {$where} AND status <> 'cancelled' GROUP BY payment_method ORDER BY v DESC"),
             'types' => $this->rows("SELECT type AS k, COUNT(*) AS n, SUM(total) AS v FROM orders {$where} AND status <> 'cancelled' GROUP BY type ORDER BY v DESC"),
         ];
@@ -92,7 +92,7 @@ final class Metrics extends TenantRepository
 
     /**
      * Divisão dos pedidos entregues, em centavos: o que é da loja, a comissão e a taxa dos entregadores do Hunger.
-     * Entrega não concluída entra à parte: o que a loja paga ao entregador, menos o que o Hunger cobre dela.
+     * Entrega não concluída entra à parte: o que a loja paga ao entregador, menos o que o Hunger cobre dela e o que ficou de um Pix que não voltou inteiro.
      * @return array{n:int,products:int,discount:int,fees:int,rate:int,commission:int,couriers:int,failed:int,net:int}
      */
     public function share(int $days, int $rate): array
@@ -102,9 +102,25 @@ final class Metrics extends TenantRepository
             FROM orders o WHERE {scope} AND o.status = 'completed' AND o.created_at >= CURDATE() - INTERVAL " . ($days - 1) . ' DAY', [], 'o')[0];
         $out = ['n' => (int)$s->n, 'products' => cents($s->products), 'discount' => cents($s->discount), 'fees' => cents($s->fees), 'rate' => $rate,
             'commission' => Commission::of(cents($s->base), $rate), 'couriers' => cents($s->couriers)];
-        $out['failed'] = cents($this->rows("SELECT COALESCE(SUM(IF(i.paid_by = 'store', i.earning, 0) + IF(i.goods = 'returned', i.return_fee, 0) - i.store_cover), 0) AS v FROM delivery_issues i
+        $out['failed'] = cents($this->rows("SELECT COALESCE(SUM(IF(i.paid_by = 'store', i.earning, 0) + IF(i.goods = 'returned', i.return_fee, 0) - i.store_cover
+                - CASE p.refund WHEN 'denied' THEN p.amount WHEN 'due' THEN p.amount - p.refund_amount WHEN 'done' THEN p.amount - p.refund_amount ELSE 0 END), 0) AS v
+            FROM delivery_issues i LEFT JOIN order_payments p ON p.order_id = i.order_id
             WHERE {scope} AND i.status = 'failed' AND i.closed_at >= CURDATE() - INTERVAL " . ($days - 1) . ' DAY', [], 'i')[0]->v);
         return $out + ['net' => $out['products'] - $out['discount'] + $out['fees'] - $out['commission'] - $out['couriers'] - $out['failed']];
+    }
+
+    /**
+     * Pix que caiu na chave da loja por pedidos já entregues, e o que ela deve ao Hunger por eles: a comissão e a taxa dos entregadores.
+     * As devoluções pendentes são todas, de qualquer data.
+     * @return array{n:int,total:int,commission:int,couriers:int,owed:int,refunds:int,refunds_n:int}
+     */
+    public function pix(int $days, int $rate): array
+    {
+        $s = $this->rows('SELECT COUNT(*) AS n, COALESCE(SUM(o.total), 0) AS total, COALESCE(SUM(' . Commission::BASE . '), 0) AS base, COALESCE(SUM(' . Commission::COURIER . "), 0) AS couriers
+            FROM orders o WHERE {scope} AND o.status = 'completed' AND o.payment_method = '" . PixPayments::METHOD . "' AND o.created_at >= CURDATE() - INTERVAL " . ($days - 1) . ' DAY', [], 'o')[0];
+        $r = $this->row("SELECT COUNT(*) AS n, COALESCE(SUM(refund_amount), 0) AS v FROM order_payments WHERE {scope} AND refund = 'due'");
+        $out = ['n' => (int)$s->n, 'total' => cents($s->total), 'commission' => Commission::of(cents($s->base), $rate), 'couriers' => cents($s->couriers), 'refunds' => cents($r->v), 'refunds_n' => (int)$r->n];
+        return $out + ['owed' => $out['commission'] + $out['couriers']];
     }
 
     /** @return list<object> */

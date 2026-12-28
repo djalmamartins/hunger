@@ -9,16 +9,17 @@ const PAYMENTS: [PaymentMethod, string][] = [['pix', 'Pix'], ['card', 'Cartão']
 /** Fim da entrega: o cliente fala o código e o entregador marca como recebeu. Quem confere o código é o servidor. */
 export function DeliverSheet({ ride, open, onClose, onDone }: { ride: Ride; open: boolean; onClose: () => void; onDone: (status: string) => Promise<void> }) {
   const [code, setCode] = useState('');
-  const [payment, setPayment] = useState<PaymentMethod | null>(ride.charge?.payment_method ?? null);
+  const [payment, setPayment] = useState<PaymentMethod | null>(!ride.charge || ride.charge.payment_method === 'pix_online' ? null : ride.charge.payment_method);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const paid = !!ride.charge?.paid;
   const change = ride.charge?.change_for ?? null;
 
   const send = async () => {
     setBusy(true);
     setError(null);
     try {
-      const result = await api<{ status: string }>(`/courier/rides/${ride.id}/advance`, { code, payment_method: payment });
+      const result = await api<{ status: string }>(`/courier/rides/${ride.id}/advance`, { code, payment_method: payment ?? '' });
       await onDone(result.status);
     } catch (e) {
       setError(errorText(e));
@@ -33,7 +34,7 @@ export function DeliverSheet({ ride, open, onClose, onDone }: { ride: Ride; open
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ padding: 22, paddingBottom: 8, gap: 14 }}>
         <Title>Entregar o pedido #{ride.number}</Title>
         <Field label="Código do cliente" hint="Peça os 4 números que aparecem no pedido dele." value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" autoComplete="off" maxLength={4} autoFocus />
-        {ride.charge ? (
+        {paid ? <Notice title="Já pago por Pix" text="Não cobre nada do cliente." /> : ride.charge ? (
           <>
             <Text weight="semibold">Como você recebeu {money(ride.charge.total)}?</Text>
             {PAYMENTS.map(([key, label]) => (
@@ -47,7 +48,7 @@ export function DeliverSheet({ ride, open, onClose, onDone }: { ride: Ride; open
         <Notice kind="error" text={error} />
         <View style={{ flexDirection: 'row', gap: 11 }}>
           <Button label="Ainda não" kind="quiet" disabled={busy} onPress={onClose} style={{ flex: 1 }} />
-          <Button label="Concluir entrega" busy={busy} disabled={code.length !== 4 || !payment} onPress={send} style={{ flex: 1.5 }} />
+          <Button label="Concluir entrega" busy={busy} disabled={code.length !== 4 || (!payment && !paid)} onPress={send} style={{ flex: 1.5 }} />
         </View>
       </View>
     </Sheet>

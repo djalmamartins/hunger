@@ -10,7 +10,8 @@ import { useOrderAlerts } from '@/order-alerts';
 import { eta, Totals } from '@/parts';
 import type { Order, Quote, Store } from '@/types';
 
-const PAYMENT_ICONS: Record<string, IconName> = { pix: 'coin', card: 'card', cash: 'money' };
+const ONLINE = 'pix_online';
+const PAYMENT_ICONS: Record<string, IconName> = { pix_online: 'coin', pix: 'coin', card: 'card', cash: 'money' };
 
 export default function CheckoutScreen() {
   const { account } = useSession();
@@ -84,7 +85,7 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
       footer={
         <>
           <Notice kind="error" text={error} />
-          <Button label={missing ?? (quote ? `Fazer pedido · ${money(quote.total)}` : 'Fazer pedido')} busy={busy} disabled={!!missing || !quote} onPress={send} />
+          <Button label={missing ?? (quote ? `${payment === ONLINE ? 'Pedir e pagar' : 'Fazer pedido'} · ${money(quote.total)}` : 'Fazer pedido')} busy={busy} disabled={!!missing || !quote} onPress={send} />
         </>
       }>
       <Title>Como você quer receber?</Title>
@@ -101,9 +102,15 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
       <Field label="Nome" value={name} onChangeText={setName} autoComplete="name" />
       <Field label="Celular com DDD" value={phone} onChangeText={(v) => setPhone(phoneMask(v))} keyboardType="phone-pad" autoComplete="tel" />
 
-      <Title>Pagamento {type === 'delivery' ? 'na entrega' : 'na retirada'}</Title>
+      {store.payments.some((p) => p.key === ONLINE) ? (
+        <>
+          <Title>Pagar agora</Title>
+          <Choice icon="coin" label="Pix" detail="Você copia o código e paga no seu banco" selected={payment === ONLINE} onPress={() => setPayment(ONLINE)} />
+        </>
+      ) : null}
+      <Title>{store.payments.some((p) => p.key === ONLINE) ? 'Pagar' : 'Pagamento'} {type === 'delivery' ? 'na entrega' : 'na retirada'}</Title>
       <View style={{ gap: 10 }}>
-        {store.payments.map((p) => <Choice key={p.key} icon={PAYMENT_ICONS[p.key] ?? 'wallet'} label={p.label.replace(' na entrega', '')} selected={payment === p.key} onPress={() => setPayment(p.key)} />)}
+        {store.payments.filter((p) => p.key !== ONLINE).map((p) => <Choice key={p.key} icon={PAYMENT_ICONS[p.key] ?? 'wallet'} label={p.label.replace(' na entrega', '')} selected={payment === p.key} onPress={() => setPayment(p.key)} />)}
       </View>
       {payment === 'cash' ? <Field label="Troco para quanto? (opcional)" placeholder="Ex.: 100,00" value={change} onChangeText={setChange} keyboardType="decimal-pad" /> : null}
 
