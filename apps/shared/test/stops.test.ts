@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { planStops, type StopRide } from '../../entregador/src/stops.ts';
+import { holdStop, planStops, type StopRide } from '../../entregador/src/stops.ts';
 
 const at = (lat: number) => ({ lat, lng: -43.78 });
 const ride = (id: string, status: StopRide['status'], store = id): StopRide => ({ id, status, store: { name: store, address: 'Rua A' } });
@@ -26,4 +26,12 @@ test('parada sem ponto fica para o fim e nada se perde sem GPS', () => {
 test('pedido que volta para a loja é parada, e o que espera decisão não', () => {
   const closed = (id: string, goods: string): StopRide => ({ ...ride(id, 'cancelled'), result: { goods } });
   assert.deepEqual(plan([ride('a', 'delivering'), closed('b', 'return'), closed('c', 'pending')], at(0), { 'dropoff a': at(2), 'return b': at(1) }), ['return b', 'dropoff a']);
+});
+
+test('entrega não concluída no caminho segue para a devolução dela, mesmo com outra parada mais perto', () => {
+  const back = { kind: 'return' as const, rides: ['a'], point: at(5) };
+  const near = { kind: 'dropoff' as const, rides: ['b'], point: at(1) };
+  const held = { kind: 'dropoff' as const, rides: ['a'], point: at(0) };
+  assert.equal(holdStop([near, back], held, 'a'), back);
+  assert.equal(holdStop([near, { ...back, kind: 'dropoff', rides: ['c'] }], held, 'c'), near);
 });
