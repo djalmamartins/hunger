@@ -179,6 +179,8 @@ final class OrdersTest extends TestCase
         Connect::getInstance()->exec('UPDATE order_codes SET customer_tries = 0');
         self::assertSame('completed', $one->advance($uuid, $code, 'cash'));
         self::assertSame('cash', $this->row($uuid)->received_method);
+        self::assertNull((new CustomerOrders(6))->find($uuid)->delivery_code, 'depois da entrega o cliente não vê código nenhum');
+        self::assertNull((new CustomerOrders(6))->list()[0]->delivery_code);
         self::assertSame(0, (int)Connect::getInstance()->query('SELECT COUNT(*) FROM order_codes')->fetchColumn(), 'os códigos somem no fim');
         self::assertSame(600, $one->earnings()['today_cents']);
         self::assertSame('paid', $this->row($uuid)->payment_status);
@@ -201,6 +203,7 @@ final class OrdersTest extends TestCase
         self::assertSame([$uuid => $code], $orders->codes($orders->board()));
         $orders->handoff($uuid, 1, $code, '', 'card');
         self::assertSame(['completed', 'card'], [$this->row($uuid)->status, $this->row($uuid)->received_method]);
+        self::assertNull((new CustomerOrders(6))->find($uuid)->delivery_code);
         self::assertSame('Código conferido pela loja', $orders->find($uuid)->events[4]->note);
 
         TenantContext::reset();
