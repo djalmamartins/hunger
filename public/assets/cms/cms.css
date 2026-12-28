@@ -26,3 +26,4 @@ fieldset{margin:0;min-width:0;display:grid;gap:14px}legend{float:left;width:100%
 .months{display:flex;gap:3px;margin-top:7px}.months span{flex:1;text-align:center;font-size:12.500px;min-width:0}.months small{display:block;color:#6d707a;font-size:11.500px}
 @media (max-width:900px){.cols.wide{grid-template-columns:minmax(0,1fr)}.cat{grid-template-columns:52px 1fr 84px}.cat .field:nth-of-type(3){grid-column:1/-1}.cat .btn{grid-column:3}.table table{min-width:640px}.end .btn{padding:0 10px}}
 .served h2{margin:0 0 10px}.served p{margin:0}.served p+p{margin-top:9px}
+.cols.wide .table td small{white-space:pre-line}

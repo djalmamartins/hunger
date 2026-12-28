@@ -75,6 +75,18 @@ A loja pode entregar com gente dela, e o entregador usa o aplicativo de graça, 
 - **Parte do entregador** (`orders.courier_fee`): fica gravada no pedido e é a base de tudo que ele recebe: ganhos, entrega não concluída e metade na volta do pedido. É dele mesmo quando o cliente ganhou entrega grátis; nesse caso a loja paga e não tem ganho. Na entrega com a própria equipe, a taxa fica com a loja.
 - **Financeiro da loja:** "O que fica para a loja" separa produtos, comissão e taxas dos entregadores, só de pedidos entregues. É conta para acompanhar: cobrança e repasse dependem do provedor de pagamento.
 
+## Escolhas do produto
+
+Tamanho, sabores e adicionais são grupos do produto (`Catalog\Choices`; tabelas `option_groups` e `product_options`). O cadastro é o mesmo no painel e no CMS.
+
+- **Regra:** mínimo (0 é opcional) e máximo (em branco é sem limite). Site, balcão e aplicativo mostram a mesma regra; quem confere e calcula é `Choices::resolve()`, no fechamento.
+- **Cobrança:** somar cada escolha, ou dividir o item (meio a meio) pela média dos sabores ou pelo mais caro. O grupo novo de meio a meio começa pela média: há Procons, como o de Uberaba, que consideram abusivo cobrar pelo mais caro. A loja pode trocar, e o cliente lê a regra antes de pedir.
+- **Preço que vem da escolha:** preço de venda 0 e o preço em cada opção. O cardápio mostra "A partir de", com o menor valor possível.
+- **Pizza com tamanhos:** um produto por tamanho, porque o preço do sabor e o número de sabores mudam com ele.
+- **Em falta:** desmarque "À venda" na opção. O grupo obrigatório precisa ter opções à venda suficientes.
+- **Cozinha:** `order_items.options_text` guarda um grupo por linha ("Sabores: 1/2 Calabresa + 1/2 Margherita"). É o texto do dia do pedido: mudar o cardápio não muda pedido antigo.
+- **Ids:** salvar o produto mantém o id das opções que continuam, para não quebrar carrinhos já montados.
+
 ## Para onde vai o dinheiro de cada pedido
 
 `Platform\Commission::split` divide o total entre loja, entregador e Hunger. Aparece para o cliente (site e aplicativo), no painel e no CMS, desde a compra. Atende à [Portaria Senacon 61/2026](https://www.gov.br/mj/pt-br/assuntos/noticias/mjsp-publica-portaria-que-obriga-plataformas-de-transporte-e-delivery-a-detalhar-composicao-de-precos-ao-consumidor/Portaria061240326.pdf), art. 3º: preço total, parte da plataforma em valor bruto, do entregador e da loja. **Falta a conferência de um advogado.**

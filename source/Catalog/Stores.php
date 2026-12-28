@@ -123,22 +123,17 @@ final class Stores
         return $stmt->fetchAll();
     }
 
-    /** Cardápio para o cliente: categorias com produtos disponíveis e adicionais. @return list<object> */
+    /** Cardápio para o cliente: categorias com produtos disponíveis e suas escolhas. @return list<object> */
     public function menu(int $storeId): array
     {
         $cats = $this->db->prepare('SELECT id, name FROM menu_categories WHERE store_id = :s ORDER BY position, id');
         $cats->execute(['s' => $storeId]);
         $products = $this->db->prepare('SELECT p.*, IF(' . Modules::sql('promocoes', 'p.tenant_id') . ' = 1, p.promo_price, NULL) AS promo_price FROM products p WHERE store_id = :s AND available = 1 AND deleted_at IS NULL ORDER BY position, id');
         $products->execute(['s' => $storeId]);
-        $options = $this->db->prepare('SELECT * FROM product_options WHERE store_id = :s AND available = 1 ORDER BY id');
-        $options->execute(['s' => $storeId]);
-        $byProduct = [];
-        foreach ($options->fetchAll() as $o) {
-            $byProduct[(int)$o->product_id][] = $o;
-        }
+        $products = $products->fetchAll();
+        Choices::attach($this->db, $products);
         $byCategory = [];
-        foreach ($products->fetchAll() as $p) {
-            $p->options = $byProduct[(int)$p->id] ?? [];
+        foreach ($products as $p) {
             $byCategory[(int)$p->category_id][] = $p;
         }
         $out = [];
@@ -154,9 +149,11 @@ final class Stores
     /** @return list<object> */
     public function promotions(int $limit = 24): array
     {
-        return $this->db->query("SELECT p.*, s.name AS store, s.slug AS store_slug FROM products p JOIN stores s ON s.id = p.store_id AND s.status = 'active'
+        $products = $this->db->query("SELECT p.*, s.name AS store, s.slug AS store_slug FROM products p JOIN stores s ON s.id = p.store_id AND s.status = 'active'
             JOIN tenants t ON t.id = s.tenant_id AND t.status IN ('trial', 'active')
             WHERE p.promo_price IS NOT NULL AND p.available = 1 AND p.deleted_at IS NULL AND " . Modules::sql('promocoes', 'p.tenant_id') . " = 1 ORDER BY (1 - p.promo_price / p.price) DESC LIMIT " . $limit)->fetchAll();
+        Choices::attach($this->db, $products);
+        return $products;
     }
 
     /** Maior desconto no ar, em porcentagem. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Controllers\Api\V1;
 
 use Source\Api\ApiError;
+use Source\Catalog\Choices;
 use Source\Catalog\Cities;
 use Source\Catalog\Stores;
 use Source\Orders\Status;
@@ -72,8 +73,10 @@ final class Api extends Endpoint
 
     private static function product(object $p): array
     {
+        $groups = Choices::present($p->groups);
         return ['id' => $p->uuid, 'name' => $p->name, 'description' => $p->description, 'price' => cents($p->price), 'promo_price' => $p->promo_price !== null ? cents($p->promo_price) : null, 'image' => $p->image ? asset($p->image) : null,
-            'options' => array_map(static fn(object $o): array => ['id' => (int)$o->id, 'name' => $o->name, 'price' => cents($o->price)], $p->options ?? [])];
+            // extra: o mínimo que as escolhas obrigatórias somam. options, sem grupo, é para versões antigas do aplicativo.
+            'extra' => $p->extra, 'varies' => $p->varies, 'groups' => $groups, 'options' => array_merge(...array_column($groups, 'options'))];
     }
 
     public function cuisines(array $data): void

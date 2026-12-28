@@ -126,11 +126,32 @@ $bh = $made[0];
 $p = $bh->products;
 $db->prepare('UPDATE products SET promo_price = 27.90 WHERE id = ?')->execute([$p['Cheddar Lovers']->id]);
 $db->prepare('UPDATE products SET promo_price = 14.90 WHERE id = ?')->execute([$p['Batata Grande']->id]);
-foreach (['Bacon extra' => 6, 'Cheddar extra' => 5, 'Sem cebola' => 0] as $option => $price) {
-    foreach (['Smash Burger', 'X-Bacon', 'Cheddar Lovers'] as $burger) {
-        $insert('product_options', ['tenant_id' => $bh->tenant_id, 'store_id' => $bh->id, 'product_id' => $p[$burger]->id, 'name' => $option, 'price' => $price]);
+// Escolhas: adicionais livres nos lanches, pizza meio a meio e açaí com tamanho obrigatório.
+$choices = static function (object $s, int $product, array $groups) use ($insert): void {
+    foreach ($groups as $i => [$name, $min, $max, $pricing, $options]) {
+        $base = ['tenant_id' => $s->tenant_id, 'store_id' => $s->id, 'product_id' => $product, 'position' => $i];
+        $group = $insert('option_groups', $base + ['name' => $name, 'min_choices' => $min, 'max_choices' => $max, 'pricing' => $pricing]);
+        foreach (array_keys($options) as $n => $option) {
+            $insert('product_options', ['position' => $n] + $base + ['group_id' => $group, 'name' => $option, 'price' => $options[$option]]);
+        }
     }
+};
+$extra = static function (object $s, string $name, string $description, string $image) use ($insert, $uuid, $db): int {
+    $category = (int)$db->query('SELECT MIN(id) FROM menu_categories WHERE store_id = ' . (int)$s->id)->fetchColumn();
+    return $insert('products', ['uuid' => $uuid(), 'tenant_id' => $s->tenant_id, 'store_id' => $s->id, 'category_id' => $category, 'name' => $name, 'description' => $description, 'price' => 0, 'image' => $image, 'position' => 9]);
+};
+foreach (['Smash Burger', 'X-Bacon', 'Cheddar Lovers'] as $burger) {
+    $choices($bh, (int)$p[$burger]->id, [['Adicionais', 0, null, 'sum', ['Bacon extra' => 6, 'Cheddar extra' => 5, 'Sem cebola' => 0]]]);
 }
+$choices($made[6], $extra($made[6], 'Pizza grande', '8 fatias, inteira ou meio a meio', $img('pizza')), [
+    ['Sabores', 1, 2, 'average', ['Margherita' => 49.90, 'Calabresa' => 52.90, 'Quatro queijos' => 59.90, 'Camarão' => 79.90]],
+    ['Borda', 0, 1, 'sum', ['Catupiry' => 9, 'Cheddar' => 9]],
+]);
+$choices($made[4], $extra($made[4], 'Açaí', 'Monte do seu jeito', $img('doce')), [
+    ['Tamanho', 1, 1, 'sum', ['300 ml' => 14.90, '500 ml' => 19.90, '700 ml' => 25.90]],
+    ['Acompanhamentos', 0, 3, 'sum', ['Banana' => 0, 'Morango' => 0, 'Granola' => 0, 'Leite em pó' => 0, 'Leite condensado' => 0]],
+    ['Extras', 0, null, 'sum', ['Creme de avelã' => 5, 'Paçoca' => 2]],
+]);
 $insert('coupons', ['tenant_id' => $bh->tenant_id, 'store_id' => $bh->id, 'code' => 'BEMVINDO10', 'type' => 'percent', 'value' => 10, 'min_order' => 30]);
 $curve = [6 => 1, 2, 3, 5, 4, 6, 9, 11, 12, 9, 7, 8, 9, 12, 13, 10, 6];
 for ($d = 13; $d >= 0; $d--) {

@@ -6,7 +6,12 @@ export type StoreSummary = {
   delivery?: boolean;
 };
 export type Option = { id: number; name: string; price: number };
-export type Product = { id: string; name: string; description: string | null; price: number; promo_price: number | null; image: string | null; options: Option[] };
+/** `max` nulo é sem limite. `average` e `highest` dividem o item em partes iguais (meio a meio). `rule` e `note` vêm prontos para mostrar. */
+export type Group = { id: number; name: string; min: number; max: number | null; pricing: 'sum' | 'average' | 'highest'; rule: string; note: string | null; options: Option[] };
+export type Product = { id: string; name: string; description: string | null; price: number; promo_price: number | null; image: string | null;
+  /** `extra`: o mínimo que as escolhas obrigatórias somam ao preço. `varies`: o preço depende da escolha. */
+  extra: number; varies: boolean; groups: Group[];
+};
 export type Promotion = Product & { store: { slug: string; name: string } };
 export type Store = StoreSummary & {
   favorite: boolean; min_order: number; pickup: boolean; phone: string | null; prep_minutes: number;

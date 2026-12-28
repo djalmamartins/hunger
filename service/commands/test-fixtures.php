@@ -21,7 +21,8 @@ foreach (['a', 'b'] as $i => $k) {
     $db->exec("INSERT INTO delivery_areas (tenant_id, store_id, district, district_key, fee, eta_min, eta_max) VALUES ({$id}, {$id}, 'Centro', 'centro', 6, 30, 40)");
     $db->exec("INSERT INTO menu_categories (id, tenant_id, store_id, name) VALUES ({$id}, {$id}, {$id}, 'Lanches')");
     $db->exec("INSERT INTO products (id, uuid, tenant_id, store_id, category_id, name, price, promo_price) VALUES ({$id}, '0000000{$id}-0000-4000-8000-000000000000', {$id}, {$id}, {$id}, 'Lanche {$k}', 30, " . ($k === 'a' ? '25' : 'NULL') . ')');
-    $db->exec("INSERT INTO product_options (id, tenant_id, store_id, product_id, name, price) VALUES ({$id}, {$id}, {$id}, {$id}, 'Bacon', 5)");
+    $db->exec("INSERT INTO option_groups (id, tenant_id, store_id, product_id, name) VALUES ({$id}, {$id}, {$id}, {$id}, 'Adicionais')");
+    $db->exec("INSERT INTO product_options (id, tenant_id, store_id, product_id, group_id, name, price) VALUES ({$id}, {$id}, {$id}, {$id}, {$id}, 'Bacon', 5)");
     $db->exec("INSERT INTO coupons (tenant_id, store_id, code, type, value, max_uses) VALUES ({$id}, {$id}, 'DEZ', 'percent', 10, 1)");
 }
 $user = static fn(int $id, string $name): int => $db->exec("INSERT INTO users (id, uuid, name, email, password, status) VALUES ({$id}, UUID(), '{$name}', 'u{$id}@teste.lab', 'x', 'active')");

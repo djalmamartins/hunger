@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Orders;
 
 use PDO;
+use Source\Catalog\Choices;
 use Source\Catalog\Stores;
 use Source\Core\Connect;
 use Source\Delivery\Issues;
@@ -13,7 +14,7 @@ use Source\Platform\Commission;
 use Source\Platform\Modules;
 
 /**
- * Fechamento do pedido. O navegador manda só o que foi escolhido (produto, quantidade, adicionais);
+ * Fechamento do pedido. O navegador manda só o que foi escolhido (produto, quantidade, escolhas);
  * preço, taxa, desconto e disponibilidade são sempre os do banco.
  */
 final class Checkout
@@ -52,7 +53,6 @@ final class Checkout
         $lines = [];
         $subtotal = 0;
         $findProduct = $this->db->prepare('SELECT * FROM products WHERE uuid = :u AND store_id = :s AND available = 1 AND deleted_at IS NULL');
-        $findOption = $this->db->prepare('SELECT * FROM product_options WHERE id = :o AND product_id = :p AND available = 1');
         foreach ($items as $item) {
             $qty = filter_var(is_array($item) ? ($item['qty'] ?? null) : null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]]);
             if ($qty === false) {
@@ -64,17 +64,10 @@ final class Checkout
                 throw new OrderError('Um item do carrinho não está mais disponível. Remova e tente de novo.');
             }
             $unit = cents($promos ? $product->promo_price ?? $product->price : $product->price);
-            $names = [];
-            foreach (array_unique(array_map('intval', (array)($item['options'] ?? []))) as $optionId) {
-                $findOption->execute(['o' => $optionId, 'p' => $product->id]);
-                $option = $findOption->fetch();
-                if (!$option) {
-                    throw new OrderError('Um adicional de ' . $product->name . ' não está mais disponível.');
-                }
-                $unit += cents($option->price);
-                $names[] = $option->name;
-            }
-            $lines[] = ['product_id' => (int)$product->id, 'name' => $product->name, 'options_text' => $names ? implode(', ', $names) : null,
+            $ids = array_map(static fn(mixed $v): int => is_scalar($v) ? (int)$v : 0, array_values((array)($item['options'] ?? [])));
+            $choice = Choices::resolve($product->name, Choices::load($this->db, [(int)$product->id])[(int)$product->id] ?? [], $ids);
+            $unit += $choice['extra'];
+            $lines[] = ['product_id' => (int)$product->id, 'name' => $product->name, 'options_text' => $choice['text'],
                 'image' => $product->image, 'quantity' => $qty, 'unit' => $unit, 'total' => $unit * $qty];
             $subtotal += $unit * $qty;
         }

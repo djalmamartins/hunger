@@ -235,6 +235,12 @@ final class Painel extends Base
                     $items[] = ['id' => (string)$uuid, 'qty' => (int)$qty];
                 }
             }
+            // Produto com escolhas chega pronto da janela de escolha; as regras são conferidas no fechamento.
+            foreach ((array)json_decode((string)($data['lines'] ?? ''), true) as $line) {
+                if (is_array($line)) {
+                    $items[] = $line;
+                }
+            }
             $store = $this->admin->store();
             $store->open = true;
             (new Checkout())->place($store, ['type' => 'counter', 'items' => $items, 'customer_name' => $data['customer_name'] ?? '', 'customer_phone' => $data['customer_phone'] ?? '',
