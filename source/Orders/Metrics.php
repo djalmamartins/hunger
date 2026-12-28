@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Orders;
 
 use PDO;
+use Source\Platform\Commission;
 use Source\Tenancy\TenantRepository;
 
 /** Números do painel. Venda = pedido não cancelado. Variação sem base de comparação vira null, nunca um número inventado. */
@@ -87,6 +88,20 @@ final class Metrics extends TenantRepository
             'payments' => $this->rows("SELECT payment_method AS k, COUNT(*) AS n, SUM(total) AS v FROM orders {$where} AND status <> 'cancelled' GROUP BY payment_method ORDER BY v DESC"),
             'types' => $this->rows("SELECT type AS k, COUNT(*) AS n, SUM(total) AS v FROM orders {$where} AND status <> 'cancelled' GROUP BY type ORDER BY v DESC"),
         ];
+    }
+
+    /**
+     * Divisão dos pedidos entregues, em centavos: o que é da loja, a comissão e a taxa dos entregadores do Hunger.
+     * @return array{n:int,products:int,discount:int,fees:int,rate:int,commission:int,couriers:int,net:int}
+     */
+    public function share(int $days, int $rate): array
+    {
+        $s = $this->rows('SELECT COUNT(*) AS n, COALESCE(SUM(o.subtotal), 0) AS products, COALESCE(SUM(o.discount), 0) AS discount, COALESCE(SUM(o.delivery_fee), 0) AS fees,
+                COALESCE(SUM(' . Commission::BASE . '), 0) AS base, COALESCE(SUM(' . Commission::COURIER . "), 0) AS couriers
+            FROM orders o WHERE {scope} AND o.status = 'completed' AND o.created_at >= CURDATE() - INTERVAL " . ($days - 1) . ' DAY', [], 'o')[0];
+        $out = ['n' => (int)$s->n, 'products' => cents($s->products), 'discount' => cents($s->discount), 'fees' => cents($s->fees), 'rate' => $rate,
+            'commission' => Commission::of(cents($s->base), $rate), 'couriers' => cents($s->couriers)];
+        return $out + ['net' => $out['products'] - $out['discount'] + $out['fees'] - $out['commission'] - $out['couriers']];
     }
 
     /** @return list<object> */

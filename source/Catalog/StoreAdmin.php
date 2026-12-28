@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Catalog;
 
 use Source\Orders\Checkout;
+use Source\Platform\Commission;
 use Source\Platform\Modules;
 use Source\Support\Audit;
 use Source\Support\MapPoint;
@@ -65,6 +66,12 @@ final class StoreAdmin extends TenantRepository
     public function hasPromos(): bool
     {
         return (new Modules())->enabled('promocoes', TenantContext::requireTenant());
+    }
+
+    /** Comissão desta loja, em centésimos de por cento. */
+    public function commission(): int
+    {
+        return Commission::rate($this->db(), TenantContext::requireTenant());
     }
 
     public function store(): object

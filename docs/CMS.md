@@ -51,8 +51,15 @@ A loja pode entregar com gente dela, e o entregador usa o aplicativo de graça, 
 - **Saída e entrega:** ele marca a própria saída, sem código. Na entrega, vale o código do cliente, a posição ao vivo e a forma de pagamento.
 - **Ganhos:** o Hunger não mostra nem soma valor; o pagamento dele é combinado com a loja.
 - **Outras lojas:** ele faz a inscrição normal pelo aplicativo. Aprovado, recebe também corridas do Hunger, com um botão para ligar e desligar. O pedido da própria loja vem primeiro, e com um deles em mãos não chega corrida de fora.
-- **Painel:** tela Entregadores (convite, equipe e a chave), e em cada pedido pronto "Chamar minha equipe" ou "Chamar o Hunger".
+- **Painel:** tela Entregadores (convite, equipe e a chave), e em cada pedido pronto "Chamar a equipe" ou "Chamar o Hunger".
 - **CMS:** a ficha mostra de quais lojas ele é. Quem é só da loja aparece como "Só da loja" e pode ser bloqueado; o desbloqueio devolve só para a loja, ou aprova, se os documentos estiverem completos. Bloqueado não entra nem trabalha em equipe nenhuma.
+
+## Comissão e taxa de entrega
+
+- A comissão é só sobre os produtos, já com o desconto (`Platform\Commission`). Taxa de entrega e balcão ficam de fora. Cupom de entrega grátis não reduz a base.
+- **Preço no cardápio:** ao digitar o preço de um produto ou adicional, a tela mostra quanto a loja recebe e sugere o preço que cobre a comissão: valor desejado ÷ (1 − comissão), arredondado para cima. Com 8%, R$ 30,00 pede R$ 32,61. É sugestão; a loja decide. Na promoção, mostra só quanto ela recebe.
+- **Taxa de entrega:** é do entregador do Hunger que levou o pedido, mesmo quando o cliente ganhou entrega grátis. Na entrega com a própria equipe, fica com a loja.
+- **Financeiro da loja:** "O que fica para a loja" separa produtos, comissão e taxas dos entregadores, só de pedidos entregues. É conta para acompanhar: cobrança e repasse dependem do provedor de pagamento.
 
 ## Ponto da loja
 

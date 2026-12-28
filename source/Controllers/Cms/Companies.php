@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Controllers\Cms;
 
 use Source\Platform\Business;
+use Source\Platform\Commission;
 use Source\Platform\Modules;
 use Source\Platform\Onboarding;
 use Source\Support\Audit;
@@ -41,13 +42,14 @@ final class Companies extends Desk
             $this->missing('Empresa não encontrada.', '/empresas');
             return;
         }
-        $sales = cents(self::row("SELECT COALESCE(SUM(subtotal - discount), 0) AS v FROM orders WHERE tenant_id = :t AND status = 'completed' AND type <> 'counter' AND created_at >= CURDATE() - INTERVAL 30 DAY", ['t' => $t->id])->v);
+        $sum = self::row('SELECT COALESCE(SUM(' . Commission::BASE . '), 0) AS v, COALESCE(SUM(' . Commission::COURIER . "), 0) AS fees FROM orders o WHERE o.tenant_id = :t AND o.status = 'completed' AND o.created_at >= CURDATE() - INTERVAL 30 DAY", ['t' => $t->id]);
+        $sales = cents($sum->v);
         $modules = new Modules();
         $percent = (float)($t->commission_percent ?? $t->plan_commission ?? 0);
         $this->render('company', ['title' => $t->trade_name, 'current' => 'empresas', 'tenant' => $t, 'stores' => self::rows('SELECT * FROM stores WHERE tenant_id = :t ORDER BY name', ['t' => $t->id]),
             'plans' => self::rows('SELECT * FROM plans WHERE active = 1 OR id = :p ORDER BY id', ['p' => (int)$t->plan_id]), 'modules' => $modules->forTenant((int)$t->id), 'planModules' => $modules->planModules((int)$t->id),
             'prices' => $modules->prices(), 'cost' => (new Business())->companies()[(int)$t->id],
-            'sales' => $sales, 'percent' => $percent, 'commission' => (int)round($sales * $percent / 100)]);
+            'sales' => $sales, 'percent' => $percent, 'commission' => Commission::of($sales, cents($percent)), 'fees' => cents($sum->fees)]);
     }
 
     /** Executa sobre a empresa do endereço. */

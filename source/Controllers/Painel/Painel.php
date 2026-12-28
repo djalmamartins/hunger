@@ -235,7 +235,7 @@ final class Painel extends Base
     public function menu(array $data): void
     {
         if ($this->open('cardapio')) {
-            $this->render('menu', ['title' => 'Cardápio', 'current' => 'cardapio', 'categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos()]);
+            $this->render('menu', ['title' => 'Cardápio', 'current' => 'cardapio', 'categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos(), 'rate' => $this->admin->commission()]);
         }
     }
 
@@ -250,7 +250,7 @@ final class Painel extends Base
             redirect('/cardapio');
             return;
         }
-        $this->render('product', ['title' => $product ? 'Editar produto' : 'Novo produto', 'current' => 'cardapio', 'product' => $product, 'categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos()]);
+        $this->render('product', ['title' => $product ? 'Editar produto' : 'Novo produto', 'current' => 'cardapio', 'product' => $product, 'categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos(), 'rate' => $this->admin->commission()]);
     }
 
     public function saveProduct(array $data): void
@@ -280,7 +280,8 @@ final class Painel extends Base
     public function finance(array $data): void
     {
         if ($this->open('financeiro')) {
-            $this->render('finance', ['title' => 'Financeiro', 'current' => 'financeiro', 'days' => $this->days(), 'r' => (new Metrics())->period($this->days())]);
+            $this->render('finance', ['title' => 'Financeiro', 'current' => 'financeiro', 'days' => $this->days(), 'r' => (new Metrics())->period($this->days()),
+                'share' => (new Metrics())->share($this->days(), $this->admin->commission())]);
         }
     }
 
@@ -314,7 +315,7 @@ final class Painel extends Base
     public function promotions(array $data): void
     {
         if ($this->open('promocoes')) {
-            $this->render('promotions', ['title' => 'Promoções', 'current' => 'promocoes', 'categories' => $this->admin->menu()]);
+            $this->render('promotions', ['title' => 'Promoções', 'current' => 'promocoes', 'categories' => $this->admin->menu(), 'rate' => $this->admin->commission()]);
         }
     }
 

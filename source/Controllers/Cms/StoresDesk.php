@@ -205,7 +205,7 @@ final class StoresDesk extends Desk
     public function menu(array $data): void
     {
         if ($this->enter($data)) {
-            $this->page('store-menu', 'cardapio', ['categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos()]);
+            $this->page('store-menu', 'cardapio', ['categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos(), 'rate' => $this->admin->commission()]);
         }
     }
 
@@ -232,7 +232,7 @@ final class StoresDesk extends Desk
             $this->missing('Produto não encontrado.', $this->base() . '/cardapio');
             return;
         }
-        $this->page('store-product', 'cardapio', ['title' => $product ? 'Editar produto' : 'Novo produto', 'product' => $product, 'categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos()]);
+        $this->page('store-product', 'cardapio', ['title' => $product ? 'Editar produto' : 'Novo produto', 'product' => $product, 'categories' => $this->admin->menu(), 'promos' => $this->admin->hasPromos(), 'rate' => $this->admin->commission()]);
     }
 
     public function saveProduct(array $data): void
