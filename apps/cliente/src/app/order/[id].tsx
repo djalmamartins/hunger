@@ -1,7 +1,7 @@
-import { api, brand, Button, clock, dayAndTime, errorText, Field, Header, Icon, Loaded, money, Notice, Screen, SpokenCode, Text, Title, useAction, useConfirm, useLoad, useTheme } from '@hunger/shared';
+import { api, brand, Button, clock, dayAndTime, errorText, Field, Header, Icon, Loaded, money, Notice, Screen, SpokenCode, Text, Title, useAction, useConfirm, useDial, useLoad, useTheme } from '@hunger/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useOrderAlerts } from '@/order-alerts';
 import { arrivedTitle, courierName } from '@/order-alerts-rules';
@@ -40,6 +40,7 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
   const router = useRouter();
   const theme = useTheme();
   const confirm = useConfirm();
+  const dial = useDial();
   const { record } = useOrderAlerts();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,7 +132,7 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
       {order.address ? <Text soft>Entrega em {[order.address.street, order.address.number, order.address.complement].filter(Boolean).join(', ')} – {order.address.district}</Text> : null}
       <Text size={12.5} soft>Pedido feito: {dayAndTime(order.steps.new!)}</Text>
 
-      {isOpen(order) && !arrival && order.store.phone ? <Button label="Ligar para a loja" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${order.store.phone}`)} /> : null}
+      {isOpen(order) && !arrival && order.store.phone ? <Button label="Ligar para a loja" icon="phone" kind="quiet" onPress={() => dial(order.store.phone!)} /> : null}
       {order.can_cancel ? <Button label="Cancelar pedido" kind="danger" busy={busy} onPress={cancel} /> : null}
       {!isOpen(order) ? <Button label="Pedir de novo nesta loja" icon="refresh" kind="quiet" onPress={() => router.push({ pathname: '/store/[slug]', params: { slug: order.store.slug } })} /> : null}
     </>
@@ -153,12 +154,13 @@ function Waiting({ order, arrival }: { order: Order; arrival: Arrival }) {
 
 function ArrivalActions({ order, onChange }: { order: Order; onChange: (o: Order) => void }) {
   const { busy, error, run } = useAction();
+  const dial = useDial();
   const going = order.at_door ? 'Estou indo abrir' : 'Estou descendo';
   return (
     <>
       <Notice kind="error" text={error} />
       {order.arrival?.coming_at ? <Text weight="semibold" center accessibilityLiveRegion="polite">Avisamos que você está indo.</Text> : <Button label={going} busy={busy} onPress={() => run(async () => onChange(await api<Order>(`/orders/${order.id}/coming`, {})))} />}
-      {order.store.phone ? <Button label="Falar com a loja" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${order.store.phone}`)} /> : null}
+      {order.store.phone ? <Button label="Falar com a loja" icon="phone" kind="quiet" onPress={() => dial(order.store.phone!)} /> : null}
     </>
   );
 }

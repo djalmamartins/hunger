@@ -1,10 +1,10 @@
-import { api, brand, Button, distance, distanceText, errorText, firstName, Icon, money, Notice, Photo, plural, SpokenCode, Text, useTheme } from '@hunger/shared';
+import { api, brand, Button, distance, distanceText, errorText, firstName, Icon, money, Notice, Photo, plural, SpokenCode, Text, useDial, useTheme } from '@hunger/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { useDesk } from './desk';
-import { AtDoor, callCustomer, DeliveryActions } from './issue';
+import { AtDoor, DeliveryActions, useCallCustomer } from './issue';
 import { SharingCard, useSharing } from './sharing';
 import type { Ride } from './types';
 
@@ -53,6 +53,8 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
   const { reload, hush } = useDesk();
   const router = useRouter();
   const { me } = useSharing();
+  const dial = useDial();
+  const callCustomer = useCallCustomer();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isNew = ride.charge === null && ride.status === 'ready';
@@ -111,7 +113,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
         <>
           <View style={{ flexDirection: 'row', gap: 11 }}>
             <Button label="Ver rota" icon="map" kind="quiet" onPress={() => router.push({ pathname: '/navigate', params: { ride: ride.id } })} style={{ flex: 1 }} />
-            {(ride.status === 'ready' ? ride.store.phone : ride.customer.phone) ? <Button label="Ligar" icon="phone" kind="quiet" onPress={() => (ride.status === 'ready' ? Linking.openURL(`tel:${ride.store.phone}`) : callCustomer(ride).then(reload, (e) => setError(errorText(e))))} style={{ flex: 1 }} /> : null}
+            {(ride.status === 'ready' ? ride.store.phone : ride.customer.phone) ? <Button label="Ligar" icon="phone" kind="quiet" onPress={() => (ride.status === 'ready' ? dial(ride.store.phone!) : callCustomer(ride).catch((e) => setError(errorText(e))))} style={{ flex: 1 }} /> : null}
           </View>
           {ride.team && ride.status === 'ready' ? <Button label="Saí para entregar" icon="moto" busy={busy === 'advance'} onPress={() => act('advance')} /> : null}
           {ride.status === 'delivering' ? <DeliveryActions ride={ride} onDone={() => router.push(delivered(ride))} /> : null}

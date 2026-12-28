@@ -298,7 +298,7 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
   );
 }
 
-type Question = { title: string; text?: string; confirm: string; cancel?: string; danger?: boolean };
+type Question = { title: string; text?: string; confirm: string; /** Nulo quando só há o que ler. */ cancel?: string | null; danger?: boolean };
 const ConfirmContext = createContext<(question: Question) => Promise<boolean>>(async () => false);
 export const useConfirm = () => useContext(ConfirmContext);
 
@@ -325,7 +325,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Title>{question.title}</Title>
             {question.text ? <Text soft>{question.text}</Text> : null}
             <Button label={question.confirm} kind={question.danger ? 'danger' : 'primary'} onPress={() => close(true)} style={{ marginTop: 6 }} />
-            <Button label={question.cancel ?? 'Voltar'} kind="quiet" onPress={() => close(false)} />
+            {question.cancel === null ? null : <Button label={question.cancel ?? 'Voltar'} kind="quiet" onPress={() => close(false)} />}
           </View>
         ) : null}
       </Sheet>

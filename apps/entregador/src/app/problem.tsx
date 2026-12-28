@@ -1,11 +1,11 @@
-import { api, brand, Button, Empty, firstName, Header, money, Notice, Screen, Text, Title, useAction, useConfirm, useSession, useTheme } from '@hunger/shared';
+import { api, brand, Button, Empty, firstName, Header, money, Notice, Screen, Text, Title, useAction, useConfirm, useDial, useSession, useTheme } from '@hunger/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { DeliverSheet } from '@/deliver-sheet';
 import { useDesk } from '@/desk';
-import { callCustomer, goodsText, SupportButton } from '@/issue';
+import { goodsText, SupportButton, useCallCustomer } from '@/issue';
 import { delivered } from '@/ride-card';
 import type { Issue, Result, Ride } from '@/types';
 
@@ -99,6 +99,8 @@ function Open({ ride, issue, onDeliver, send, busy, error, run }: Part & { issue
   const theme = useTheme();
   const confirm = useConfirm();
   const { reload } = useDesk();
+  const dial = useDial();
+  const callCustomer = useCallCustomer();
   const name = firstName(ride.customer.name);
   const left = useLeft(issue.wait_until);
   const over = !!issue.wait_until && left === 0;
@@ -109,11 +111,7 @@ function Open({ ride, issue, onDeliver, send, busy, error, run }: Part & { issue
   const minutes = issue.wait_until ? Math.round((Date.parse(issue.wait_until) - Date.parse(issue.opened_at)) / 60_000) : 0;
   const missing = Math.max(0, issue.calls_needed - issue.calls);
 
-  const call = () =>
-    run(async () => {
-      await callCustomer(ride);
-      await reload();
-    });
+  const call = () => run(() => callCustomer(ride));
   const resolve = () =>
     run(async () => {
       await send('resolve');
@@ -136,7 +134,7 @@ function Open({ ride, issue, onDeliver, send, busy, error, run }: Part & { issue
         <>
           <Notice kind="error" text={error} />
           {issue.can_close ? <Button label="Encerrar a entrega" busy={busy} onPress={close} /> : null}
-          {issue.waits_team && ride.store.phone ? <Button label="Ligar para a loja" icon="phone" onPress={() => Linking.openURL(`tel:${ride.store.phone}`)} /> : null}
+          {issue.waits_team && ride.store.phone ? <Button label="Ligar para a loja" icon="phone" onPress={() => dial(ride.store.phone!)} /> : null}
           {ride.customer.phone ? <Button label={issue.calls ? 'Ligar de novo' : `Ligar para ${name}`} icon="phone" kind={issue.can_close || !missing ? 'quiet' : 'primary'} disabled={busy} onPress={call} /> : null}
           {issue.waits_team ? <SupportButton /> : null}
           <Button label={issue.wait_until ? `${name} apareceu` : 'Deu certo, vou entregar'} kind="quiet" disabled={busy} onPress={resolve} />
@@ -196,7 +194,7 @@ function Closed({ ride, unsafe, result, busy, error, run }: Part & { unsafe: boo
       }>
       {unsafe ? <Notice kind="error" title="Saia do local agora" text="Em emergência, ligue 190. A equipe Hunger vai ligar para você." /> : null}
       <View style={{ gap: 4 }}>
-        <Text size={22} weight="bold" accessibilityRole="header">Tudo certo, {firstName(account?.name ?? '')}</Text>
+        <Text size={22} weight="bold" accessibilityRole="header">{unsafe ? 'Entrega encerrada' : `Tudo certo, ${firstName(account?.name ?? '')}`}</Text>
         <Text soft>Entrega não concluída: {result.label}.{result.earning ? ' Isso não conta contra você.' : ''}</Text>
       </View>
       {result.earning === null ? null : (
