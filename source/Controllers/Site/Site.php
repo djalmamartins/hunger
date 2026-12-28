@@ -354,7 +354,7 @@ final class Site extends Base
     public function couriers(array $data): void
     {
         $this->render('couriers', ['title' => 'Seja entregador', 'current' => 'entregadores', 'pitch' => true,
-            'description' => 'Entregue pelo Hunger em Conselheiro Lafaiete, de moto, bike ou carro. A taxa de entrega é sua, sem comissão em cima dela.']);
+            'description' => 'Entregue pelo Hunger em Conselheiro Lafaiete, de moto, bike ou carro. O valor que aparece na corrida é seu, sem comissão do Hunger.']);
     }
 
     public function lead(array $data): void
