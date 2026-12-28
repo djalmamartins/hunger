@@ -318,11 +318,18 @@ final class Site extends Base
     /** Páginas de texto e formulários de interesse. */
     public function page(array $data): void
     {
-        $pages = ['sobre' => 'Sobre o Hunger', 'hunger-mais' => 'Hunger+', 'parceiros' => 'Venda pelo Hunger', 'entregadores' => 'Entregue com o Hunger',
+        $pages = ['sobre' => 'Sobre o Hunger', 'hunger-mais' => 'Hunger+', 'parceiros' => 'Venda pelo Hunger',
             'termos' => 'Termos de uso', 'privacidade' => 'Política de privacidade', 'ajuda' => 'Central de ajuda'];
         $slug = (string)($data['slug'] ?? '');
         isset($pages[$slug]) ? $this->render('page', ['title' => $pages[$slug], 'current' => $slug, 'slug' => $slug])
             : $this->render('message', ['title' => 'Página não encontrada', 'text' => 'O endereço pode ter mudado.'], 404);
+    }
+
+    /** Convite para entregadores. */
+    public function couriers(array $data): void
+    {
+        $this->render('couriers', ['title' => 'Seja entregador', 'current' => 'entregadores', 'pitch' => true,
+            'description' => 'Entregue pelo Hunger em Conselheiro Lafaiete, de moto, bike ou carro. A taxa de entrega é sua, sem comissão em cima dela.']);
     }
 
     public function lead(array $data): void
@@ -337,6 +344,9 @@ final class Site extends Base
         if (!is_email($email) || mb_strlen($email) > 160 || request_limit('site.lead', 6, 600)) {
             $this->say('warning', 'Confira o e-mail e tente de novo.');
         } else {
+            if (is_array($data['detail'] ?? null)) {
+                $data['detail'] = implode(' · ', array_filter(array_map('trim', array_filter($data['detail'], 'is_string'))));
+            }
             $cut = static fn(string $k, int $n): ?string => mb_substr(trim((string)($data[$k] ?? '')), 0, $n) ?: null;
             Connect::getInstance()->prepare('INSERT IGNORE INTO leads (kind, name, email, phone, detail) VALUES (:k, :n, :e, :p, :d)')
                 ->execute(['k' => $kind, 'n' => $cut('name', 160), 'e' => $email, 'p' => substr(digits($data['phone'] ?? ''), 0, 11) ?: null, 'd' => $cut('detail', 255)]);

@@ -1,0 +1,4 @@
+<?php /** Abertura das páginas que convidam alguém para o Hunger. @var string $eyebrow @var list<string> $lines @var string $lead @var string $action @var string $href @var string $photo @var string $alt */
+use Source\Support\Icon; ?>
+<section class="pitch-hero"><div class="pitch-hero-text"><p class="pitch-tag"><?= $this->e($eyebrow) ?></p><h1><?php foreach ($lines as $line): ?><span><?= $this->e($line) ?></span> <?php endforeach; ?></h1><p class="pitch-lead"><?= $this->e($lead) ?></p><p><a class="btn btn-dark btn-pill pitch-go" href="<?= $this->e($href) ?>"><?= $this->e($action) ?> <?= Icon::svg('arrow', 20) ?></a></p></div>
+    <div class="pitch-photo"><img src="<?= asset($photo) ?>" alt="<?= $this->e($alt) ?>" width="1254" height="1254" fetchpriority="high"><svg class="pitch-bite" viewBox="0 0 120 240" aria-hidden="true"><path d="M0 0c30 0 50 16 50 42 28 0 48 20 48 46 0 14-6 26-15 34 14 8 22 22 22 38 0 26-22 44-50 42-4 24-26 38-55 38z"/></svg></div></section>
