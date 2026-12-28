@@ -8,6 +8,7 @@ use Source\Controllers\Base;
 use Source\Delivery\CourierDesk;
 use Source\Models\User;
 use Source\Orders\OrderError;
+use Source\Orders\Status;
 
 /** Aplicativo do entregador (entregador.), instalável no celular. */
 final class Entregador extends Base
@@ -37,7 +38,7 @@ final class Entregador extends Base
 
     private function show(string $page, string $title, string $current, array $data = []): void
     {
-        $this->render($page, $data + ['title' => $title, 'current' => $current, 'courier' => $this->desk->courier, 'earnings' => $this->desk->earnings()]);
+        $this->render($page, $data + ['title' => $title, 'current' => $current, 'courier' => $this->desk->courier, 'works' => $this->desk->canWork(), 'teams' => $this->desk->teams(), 'earnings' => $this->desk->earnings()]);
     }
 
     public function home(array $data): void
@@ -113,9 +114,10 @@ final class Entregador extends Base
                     redirect('/');
                     return;
                 default:
-                    $this->desk->advance($id, (string)($data['code'] ?? ''), (string)($data['payment_method'] ?? '') ?: null);
-                    $this->say('success', 'Entrega concluída. Bom trabalho!');
-                    redirect('/?aba=concluidas');
+                    $to = $this->desk->advance($id, (string)($data['code'] ?? ''), (string)($data['payment_method'] ?? '') ?: null);
+                    $left = $to === Status::DELIVERING;
+                    $this->say('success', $left ? 'Saída marcada. Peça o código ao cliente na entrega.' : 'Entrega concluída. Bom trabalho!');
+                    redirect($left ? '/?aba=rota' : '/?aba=concluidas');
             }
         } catch (OrderError $e) {
             $this->say('warning', $e->getMessage());

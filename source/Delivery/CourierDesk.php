@@ -18,6 +18,8 @@ final class CourierDesk
         s.district AS store_district, s.city AS store_city, s.state AS store_state, s.lat AS store_lat, s.lng AS store_lng FROM orders o JOIN stores s ON s.id = o.store_id';
 
     private PDO $db;
+    /** @var list<object>|null */
+    private ?array $teams = null;
 
     public function __construct(public readonly object $courier, ?PDO $pdo = null)
     {
@@ -38,15 +40,39 @@ final class CourierDesk
         return $this->courier->status === 'approved';
     }
 
-    /** Corridas que ele pode aceitar agora: as que estão na vez dele e as abertas para todos. @return list<object> */
+    /** Lojas em que ele está na equipe. @return list<object> */
+    public function teams(): array
+    {
+        return $this->teams ??= $this->courier->status === 'blocked' ? [] : (new Membership($this->db))->stores((int)$this->courier->id);
+    }
+
+    /** Aprovado pelo Hunger, ou da equipe de uma loja e então só com os pedidos dela. */
+    public function canWork(): bool
+    {
+        return $this->approved() || $this->teams() !== [];
+    }
+
+    /** Aprovado que também é da equipe de uma loja escolhe se recebe corrida das outras. */
+    public function setOtherStores(bool $on): void
+    {
+        $this->db->prepare('UPDATE couriers SET other_stores = :o WHERE id = :c')->execute(['o' => (int)($on || $this->teams() === []), 'c' => $this->courier->id]);
+        if (!$on) {
+            (new Tracking($this->db))->forget((int)$this->courier->id);
+        }
+    }
+
+    /** O que ele pode aceitar agora: pedidos da equipe dele primeiro, depois corridas na vez dele e as abertas para todos. @return list<object> */
     public function available(): array
     {
-        if (!$this->approved() || !(int)$this->courier->is_online) {
+        if (!$this->canWork() || !(int)$this->courier->is_online) {
             return [];
         }
-        $stmt = $this->db->prepare(self::SELECT . " WHERE o.status = 'ready' AND o.type = 'delivery' AND o.courier_id IS NULL AND o.courier_called_at IS NOT NULL AND s.city = :city
-            AND NOT EXISTS (SELECT 1 FROM courier_refusals r WHERE r.order_id = o.id AND r.courier_id = :c) ORDER BY o.courier_called_at LIMIT 20");
-        $stmt->execute(['city' => $this->courier->city, 'c' => $this->courier->id]);
+        $teams = implode(',', array_map(static fn(object $s): int => (int)$s->id, $this->teams())) ?: '0';
+        // Com pedido da própria loja em mãos, não chega corrida de outra (Dispatch::FREE).
+        $stmt = $this->db->prepare(self::SELECT . " JOIN couriers c ON c.id = :me WHERE o.status = 'ready' AND o.type = 'delivery' AND o.courier_id IS NULL AND o.courier_called_at IS NOT NULL
+            AND ((o.courier_pool = 'store' AND o.store_id IN ({$teams})) OR (o.courier_pool = 'hunger' AND s.city = c.city AND " . Dispatch::FREE . "))
+            AND NOT EXISTS (SELECT 1 FROM courier_refusals r WHERE r.order_id = o.id AND r.courier_id = c.id) ORDER BY o.courier_pool = 'store' DESC, o.courier_called_at LIMIT 20");
+        $stmt->execute(['me' => $this->courier->id]);
         $orders = $stmt->fetchAll();
         $states = (new Dispatch($this->db))->states($orders);
         $mine = [];
@@ -86,7 +112,7 @@ final class CourierDesk
 
     public function setOnline(bool $online): void
     {
-        $this->db->prepare('UPDATE couriers SET is_online = :o WHERE id = :c')->execute(['o' => (int)($online && $this->approved()), 'c' => $this->courier->id]);
+        $this->db->prepare('UPDATE couriers SET is_online = :o WHERE id = :c')->execute(['o' => (int)($online && $this->canWork()), 'c' => $this->courier->id]);
         if (!$online) {
             (new Tracking($this->db))->forget((int)$this->courier->id);
         }
@@ -96,6 +122,9 @@ final class CourierDesk
     {
         $this->db->beginTransaction();
         try {
+            $this->db->prepare('SELECT id FROM couriers WHERE id = :c FOR UPDATE')->execute(['c' => $this->courier->id]);
+            // Quem acabou de sair da equipe não aceita com a lista antiga.
+            $this->teams = null;
             // Com o pedido travado, a vez não muda entre a conferência e a gravação.
             $lock = $this->db->prepare('SELECT id FROM orders WHERE uuid = :u FOR UPDATE');
             $lock->execute(['u' => $uuid]);
@@ -122,11 +151,15 @@ final class CourierDesk
             ->execute(['c' => $this->courier->id, 'u' => $uuid]);
     }
 
-    /** Entregou: confere o código do cliente e registra como recebeu. A retirada quem libera é a loja. */
+    /** Entregou: confere o código do cliente e registra como recebeu. A retirada quem libera é a loja, menos para a equipe dela, que marca a própria saída. */
     public function advance(string $uuid, string $code, ?string $received = null): string
     {
         foreach ($this->mine() as $order) {
             if ($order->uuid === $uuid) {
+                if ($order->status === Status::READY && $order->courier_pool === 'store') {
+                    Orders::transition($this->db, $order, Status::DELIVERING, (int)$this->courier->user_id, null, 'Saída marcada pelo entregador da loja');
+                    return Status::DELIVERING;
+                }
                 if ($order->status === Status::READY) {
                     throw new OrderError('Fale o seu código na loja. Ela confere e libera o pedido.', 'store_release');
                 }
@@ -136,10 +169,10 @@ final class CourierDesk
         throw new OrderError('Esta entrega não está com você.');
     }
 
-    /** @return array{today:int,today_cents:int,total:int,week:list<array{day:string,cents:int,n:int}>} */
+    /** Pedido da equipe conta como entrega, mas sem valor: o pagamento dele é combinado com a loja. @return array{today:int,today_cents:int,total:int,week:list<array{day:string,cents:int,n:int}>} */
     public function earnings(): array
     {
-        $stmt = $this->db->prepare("SELECT DATE(completed_at) AS d, COUNT(*) AS n, SUM(courier_fee) AS v FROM orders
+        $stmt = $this->db->prepare("SELECT DATE(completed_at) AS d, COUNT(*) AS n, SUM(IF(courier_pool = 'hunger', courier_fee, 0)) AS v FROM orders
             WHERE courier_id = :c AND status = 'completed' AND completed_at >= CURDATE() - INTERVAL 6 DAY GROUP BY DATE(completed_at)");
         $stmt->execute(['c' => $this->courier->id]);
         $rows = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), null, 'd');

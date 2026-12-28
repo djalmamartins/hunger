@@ -9,7 +9,7 @@ use PDO;
 /**
  * Passagem do pedido de mão em mão, com código de 4 números.
  * Retirada: o entregador fala o código dele e a loja confere. Entrega ou retirada pelo cliente: o cliente fala o dele.
- * Pedido levado pela própria loja não usa código. Quem recebe um código nunca vê o do outro.
+ * Entregador da equipe da loja sai sem código, mas entrega com o do cliente. Pedido levado sem o aplicativo não usa código. Quem recebe um código nunca vê o do outro.
  */
 final class Handoff
 {
@@ -29,7 +29,7 @@ final class Handoff
     {
         $courier = $order->type === 'delivery' && $order->courier_id !== null;
         return match (true) {
-            $to === Status::DELIVERING && $courier => self::PICKUP,
+            $to === Status::DELIVERING && $courier && $order->courier_pool !== 'store' => self::PICKUP,
             $to === Status::COMPLETED && ($courier || $order->type === 'pickup') => self::CUSTOMER,
             default => null,
         };

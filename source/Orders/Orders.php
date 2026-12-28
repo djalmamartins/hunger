@@ -95,7 +95,7 @@ final class Orders extends TenantRepository
         $stmt = $this->db()->prepare("SELECT CONCAT(COUNT(*), '-', COALESCE(MAX(updated_at), '')) FROM orders WHERE {$scope}");
         $stmt->execute($bind);
         $changed = (string)$stmt->fetchColumn();
-        $stmt = $this->db()->prepare("SELECT id, store_id, status, courier_id, courier_called_at FROM orders WHERE {$scope} AND status = 'ready' AND courier_id IS NULL AND courier_called_at IS NOT NULL ORDER BY id");
+        $stmt = $this->db()->prepare("SELECT id, store_id, status, courier_id, courier_called_at, courier_pool FROM orders WHERE {$scope} AND status = 'ready' AND courier_id IS NULL AND courier_called_at IS NOT NULL ORDER BY id");
         $stmt->execute($bind);
         $calls = array_map(static fn(array $c): string => $c['state'] . $c['courier_id'], (new Dispatch($this->db()))->states($stmt->fetchAll()));
         return md5($changed . json_encode($calls));
@@ -120,15 +120,30 @@ final class Orders extends TenantRepository
         return $to;
     }
 
-    /** Chama um entregador do Hunger para um pedido pronto. */
-    public function callCourier(string $uuid): void
+    /** Chama entregador para um pedido pronto: do Hunger ou da equipe da loja ($pool 'store'). Enquanto ninguém aceitou, dá para trocar. */
+    public function callCourier(string $uuid, string $pool = 'hunger'): void
     {
+        $pool = $pool === 'store' ? 'store' : 'hunger';
         [$scope, $bind] = $this->storeScope();
-        $stmt = $this->db()->prepare("UPDATE orders SET courier_called_at = COALESCE(courier_called_at, NOW()) WHERE {$scope} AND uuid = :uuid AND type = 'delivery' AND status = 'ready'");
-        $stmt->execute($bind + ['uuid' => $uuid]);
+        if ($pool === 'store') {
+            $team = $this->db()->prepare("SELECT 1 FROM store_couriers WHERE {$scope} LIMIT 1");
+            $team->execute($bind);
+            if (!$team->fetchColumn()) {
+                throw new OrderError('A loja ainda não tem entregador na equipe. Convide um primeiro.');
+            }
+        }
+        $stmt = $this->db()->prepare("UPDATE orders SET courier_called_at = IF(courier_pool = :p1, COALESCE(courier_called_at, NOW()), NOW()), courier_pool = :p2
+            WHERE {$scope} AND uuid = :uuid AND type = 'delivery' AND status = 'ready' AND courier_id IS NULL");
+        $stmt->execute($bind + ['uuid' => $uuid, 'p1' => $pool, 'p2' => $pool]);
         $order = $this->find($uuid);
         if ($order === null || $order->courier_called_at === null) {
             throw new OrderError('Só dá para chamar entregador para um pedido de delivery que está pronto.');
+        }
+        if ($order->courier_pool !== $pool) {
+            throw new OrderError(($order->courier_name ?? 'Um entregador') . ' já aceitou este pedido.');
+        }
+        if ($pool === 'store') {
+            (new Dispatch($this->db()))->clear((int)$order->id);
         }
     }
 
@@ -161,6 +176,11 @@ final class Orders extends TenantRepository
         }
         $db->prepare('INSERT INTO order_events (order_id, status, note, user_id) VALUES (:o, :s, :n, :u)')
             ->execute(['o' => $order->id, 's' => $to, 'n' => $bind['reason'] ?? $proof, 'u' => $userId]);
+        if ($to === Status::READY && $order->type === 'delivery') {
+            // Loja que entrega com a própria equipe não precisa chamar pedido por pedido.
+            $db->prepare("UPDATE orders o JOIN stores s ON s.id = o.store_id AND s.own_delivery = 1 SET o.courier_pool = 'store', o.courier_called_at = NOW()
+                WHERE o.id = :o AND EXISTS (SELECT 1 FROM store_couriers m WHERE m.store_id = o.store_id)")->execute(['o' => $order->id]);
+        }
         if ($order->status === Status::DELIVERING && $order->courier_id !== null) {
             (new Tracking($db))->forget((int)$order->courier_id);
         }

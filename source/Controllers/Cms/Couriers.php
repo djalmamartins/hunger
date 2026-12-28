@@ -80,7 +80,7 @@ final class Couriers extends Desk
             return;
         }
         $this->render('courier', ['title' => $c->name, 'current' => 'entregadores', 'c' => $c, 'missing' => self::pending($c), 'labels' => self::STATUS, 'kinds' => CourierSignup::DOCUMENTS,
-            'n' => self::row("SELECT COUNT(*) AS n, COALESCE(SUM(courier_fee), 0) AS v FROM orders WHERE courier_id = :c AND status = 'completed'", ['c' => $c->id])]);
+            'n' => self::row("SELECT COUNT(*) AS n, COALESCE(SUM(IF(courier_pool = 'hunger', courier_fee, 0)), 0) AS v FROM orders WHERE courier_id = :c AND status = 'completed'", ['c' => $c->id])]);
     }
 
     public function review(array $data): void

@@ -38,9 +38,20 @@ Não há lista à parte: a cidade abre quando a primeira loja dela vai ao ar com
 
 - **Retirada:** ao aceitar a corrida, o entregador ganha um código de 4 números. Ele fala na loja, a loja digita no painel e o pedido sai para entrega.
 - **Entrega:** o cliente vê o código dele quando o pedido sai. O entregador digita, informa como recebeu o pagamento e conclui.
-- **Cliente que retira na loja** também tem código, que a loja digita. Entrega feita pela própria loja, sem entregador do Hunger, não usa código.
+- **Cliente que retira na loja** também tem código, que a loja digita. Entrega que a loja faz sem o aplicativo não usa código.
 - Cinco erros bloqueiam o código. A loja ou a equipe Hunger libera sem código, sempre com motivo; nome, hora e motivo ficam no histórico do pedido.
 - Os códigos ficam em `order_codes`, fora do pedido, e são apagados quando ele termina. Trocar o entregador cria outro código de retirada.
+
+## Equipe de entrega da loja
+
+A loja pode entregar com gente dela, e o entregador usa o aplicativo de graça, em qualquer plano (`Delivery\StoreTeam` no painel, `Delivery\Membership` no aplicativo).
+
+- **Convite:** o painel gera um código de 8 caracteres, para uma pessoa, uma vez, por 7 dias. Ela cria a conta no aplicativo e digita o código. A loja responde por ela: não passa pela aprovação do Hunger.
+- **Chamada:** com "a própria loja entrega" ligado (`stores.own_delivery`), o pedido de entrega que fica pronto chama a equipe toda sozinho; quem aceitar primeiro leva. Enquanto ninguém aceita, a loja pode passar o pedido para o Hunger, ou o contrário (`Orders::callCourier`). Quem pode levar fica em `orders.courier_pool`.
+- **Saída e entrega:** ele marca a própria saída, sem código. Na entrega, vale o código do cliente, a posição ao vivo e a forma de pagamento.
+- **Ganhos:** o Hunger não mostra nem soma valor; o pagamento dele é combinado com a loja.
+- **Outras lojas:** ele faz a inscrição normal pelo aplicativo. Aprovado, recebe também corridas do Hunger, com um botão para ligar e desligar. O pedido da própria loja vem primeiro, e com um deles em mãos não chega corrida de fora.
+- Bloqueado pelo CMS não entra nem trabalha em equipe nenhuma.
 
 ## Ponto da loja
 
