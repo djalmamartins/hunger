@@ -8,6 +8,7 @@ use Source\Catalog\StoreAdmin;
 use Source\Catalog\Stores;
 use Source\Controllers\Base;
 use Source\Core\Connect;
+use Source\Delivery\StoreTeam;
 use Source\Models\User;
 use Source\Orders\Checkout;
 use Source\Orders\Metrics;
@@ -33,6 +34,7 @@ final class Painel extends Base
         'cupons' => ['Cupons', 'ticket', '/cupons', 'store.marketing.manage', 'cupons'],
         'horarios' => ['Horários', 'clock', '/horarios', 'store.settings.manage', null],
         'area' => ['Área de entrega', 'area', '/area-de-entrega', 'store.settings.manage', 'entrega'],
+        'entregadores' => ['Entregadores', 'moto', '/entregadores', 'store.settings.manage', null],
         'relatorios' => ['Relatórios', 'chart', '/relatorios', 'store.finance.view', 'relatorios'],
         'equipe' => ['Equipe', 'team', '/equipe', 'security.team.manage', null],
         'configuracoes' => ['Configurações', 'settings', '/configuracoes', 'store.settings.manage', null],
@@ -129,6 +131,7 @@ final class Painel extends Base
         $selected = $wanted === 'nenhum' ? null : $repo->find($wanted !== '' ? $wanted : (string)($this->firstNew($board)->uuid ?? ''));
         $vars = ['title' => 'Pedidos', 'current' => 'pedidos', 'board' => $board, 'selected' => $selected, 'type' => $type, 'q' => $q, 'stamp' => $repo->stamp(),
             'canManage' => Access::can('store.orders.manage', $this->user), 'canCounter' => $this->hasModule('balcao')];
+        $vars['team'] = $vars['canManage'] && (new StoreTeam())->members() !== [];
         $vars['codes'] = $vars['canManage'] ? $repo->codes(array_filter([...$board, $selected])) : [];
         $this->render('orders', $vars);
     }
@@ -191,7 +194,8 @@ final class Painel extends Base
     public function callCourier(array $data): void
     {
         $id = (string)$data['id'];
-        $this->act($data, 'pedidos', '/pedidos?aberto=' . rawurlencode($id), fn() => (new Orders())->callCourier($id), 'Chamamos os entregadores disponíveis.', 'store.orders.manage');
+        $pool = ($data['pool'] ?? '') === 'store' ? 'store' : 'hunger';
+        $this->act($data, 'pedidos', '/pedidos?aberto=' . rawurlencode($id), fn() => (new Orders())->callCourier($id, $pool), $pool === 'store' ? 'Chamamos a sua equipe.' : 'Chamamos os entregadores do Hunger.', 'store.orders.manage');
     }
 
     public function printOrder(array $data): void
@@ -353,6 +357,32 @@ final class Painel extends Base
     public function saveArea(array $data): void
     {
         $this->act($data, 'area', '/area-de-entrega', fn() => isset($data['toggle']) ? $this->admin->toggleArea((int)$data['toggle']) : $this->admin->saveArea($data), 'Área de entrega atualizada.');
+    }
+
+    /** Equipe de entrega da loja. O código do convite aparece uma vez, logo depois de criado. */
+    public function couriers(array $data): void
+    {
+        if ($this->open('entregadores')) {
+            $team = new StoreTeam();
+            $invite = $_SESSION['courier_invite'] ?? null;
+            unset($_SESSION['courier_invite']);
+            $this->render('couriers', ['title' => 'Entregadores', 'current' => 'entregadores', 'own' => $team->ownDelivery(), 'members' => $team->members(), 'invites' => $team->invites(),
+                'invite' => $invite !== null && $invite['store'] === TenantContext::storeId() ? $invite : null]);
+        }
+    }
+
+    public function saveCouriers(array $data): void
+    {
+        [$ok, $do] = match (true) {
+            isset($data['own']) => [$data['own'] === '1' ? 'Pronto. Os pedidos de entrega vão chamar a sua equipe.' : 'Desligado. Você escolhe quem chamar em cada pedido.', fn(StoreTeam $t) => $t->setOwnDelivery($data['own'] === '1')],
+            isset($data['remove']) => ['Entregador fora da equipe.', fn(StoreTeam $t) => $t->remove((int)$data['remove'])],
+            isset($data['cancel']) => ['Convite cancelado.', fn(StoreTeam $t) => $t->cancelInvite((int)$data['cancel'])],
+            default => ['Convite criado. Passe o código para o entregador.', function (StoreTeam $t) use ($data): void {
+                $name = trim((string)($data['name'] ?? ''));
+                $_SESSION['courier_invite'] = ['code' => $t->invite($name, $this->user->id), 'name' => $name, 'store' => TenantContext::storeId()];
+            }],
+        };
+        $this->act($data, 'entregadores', '/entregadores', fn() => $do(new StoreTeam()), $ok);
     }
 
     public function team(array $data): void

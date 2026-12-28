@@ -51,7 +51,8 @@ A loja pode entregar com gente dela, e o entregador usa o aplicativo de graça, 
 - **Saída e entrega:** ele marca a própria saída, sem código. Na entrega, vale o código do cliente, a posição ao vivo e a forma de pagamento.
 - **Ganhos:** o Hunger não mostra nem soma valor; o pagamento dele é combinado com a loja.
 - **Outras lojas:** ele faz a inscrição normal pelo aplicativo. Aprovado, recebe também corridas do Hunger, com um botão para ligar e desligar. O pedido da própria loja vem primeiro, e com um deles em mãos não chega corrida de fora.
-- Bloqueado pelo CMS não entra nem trabalha em equipe nenhuma.
+- **Painel:** tela Entregadores (convite, equipe e a chave), e em cada pedido pronto "Chamar minha equipe" ou "Chamar o Hunger".
+- **CMS:** a ficha mostra de quais lojas ele é. Quem é só da loja aparece como "Só da loja" e pode ser bloqueado; o desbloqueio devolve só para a loja, ou aprova, se os documentos estiverem completos. Bloqueado não entra nem trabalha em equipe nenhuma.
 
 ## Ponto da loja
 
