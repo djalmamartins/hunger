@@ -1,5 +1,5 @@
 <?php /** Moldura do CMS da equipe Hunger; usa as peças do painel. */ use Source\Support\Icon;
-$groups = ['' => ['inicio' => ['Visão geral', 'home', '/'], 'pedidos' => ['Pedidos', 'orders', '/pedidos'], 'negocio' => ['Negócio', 'chart', '/negocio']],
+$groups = ['' => ['inicio' => ['Visão geral', 'home', '/'], 'pedidos' => ['Pedidos', 'orders', '/pedidos'], 'problemas' => ['Problemas', 'bell', '/problemas'], 'negocio' => ['Negócio', 'chart', '/negocio']],
     'Parceiros' => ['lojas' => ['Restaurantes', 'store', '/lojas'], 'empresas' => ['Empresas', 'wallet', '/empresas'], 'entregadores' => ['Entregadores', 'moto', '/entregadores'], 'contatos' => ['Contatos', 'chat', '/contatos']],
     'Clientes' => ['clientes' => ['Clientes', 'users', '/clientes']],
     'Plataforma' => ['modulos' => ['Módulos', 'filter', '/modulos'], 'planos' => ['Planos', 'card', '/planos'], 'categorias' => ['Categorias', 'cutlery', '/categorias'], 'site' => ['Site', 'edit', '/site'], 'equipe' => ['Equipe', 'team', '/equipe'], 'historico' => ['Histórico', 'clock', '/historico']]]; ?>

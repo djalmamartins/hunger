@@ -41,6 +41,17 @@ final class Status
         };
     }
 
+    /** Saiu para entrega e voltou: só Delivery\Issues cancela um pedido que já está com o entregador. */
+    public static function failed(object $order): bool
+    {
+        return $order->status === self::CANCELLED && $order->delivering_at !== null;
+    }
+
+    public static function label(object $order): string
+    {
+        return self::failed($order) ? 'Não entregue' : self::LABELS[$order->status] ?? $order->status;
+    }
+
     public static function allows(string $from, string $to, string $type): bool
     {
         return in_array($to, self::next($from, $type), true);

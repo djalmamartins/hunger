@@ -192,6 +192,6 @@ final class TeamTest extends TestCase
         $this->db->exec("UPDATE orders SET coupon_id = NULL");
         $this->db->exec("DELETE FROM coupons WHERE id = {$coupon}");
         // Três pedidos: entregador do Hunger, equipe da loja e entrega grátis levada pelo Hunger.
-        self::assertSame(['n' => 3, 'products' => 30000, 'discount' => 600, 'fees' => 1800, 'rate' => 800, 'commission' => 2400, 'couriers' => 1200, 'net' => 27600], $share);
+        self::assertSame(['n' => 3, 'products' => 30000, 'discount' => 600, 'fees' => 1800, 'rate' => 800, 'commission' => 2400, 'couriers' => 1200, 'failed' => 0, 'net' => 27600], $share);
     }
 }

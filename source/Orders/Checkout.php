@@ -7,6 +7,7 @@ namespace Source\Orders;
 use PDO;
 use Source\Catalog\Stores;
 use Source\Core\Connect;
+use Source\Delivery\Issues;
 use Source\Delivery\Tracking;
 use Source\Platform\Modules;
 
@@ -168,6 +169,10 @@ final class Checkout
             throw new OrderError('Escolha a forma de pagamento.');
         }
 
+        if ($type !== 'counter' && (new Issues($this->db))->held($userId, $phone)) {
+            throw new OrderError('Seu último pedido não pôde ser entregue. Antes de um novo pedido com pagamento na entrega, a equipe Hunger precisa falar com você.', 'delivery_hold');
+        }
+
         $this->db->beginTransaction();
         try {
             $q = $this->quote($store, (array)($input['items'] ?? []), $type, (string)($input['district'] ?? ''), (string)($input['coupon'] ?? ''), true);
@@ -187,7 +192,7 @@ final class Checkout
                 'complement' => $delivery ? $text('complement', 80) : null, 'district' => $delivery ? $text('district', 80) : null,
                 'city' => $delivery ? $store->city : null, 'state' => $delivery ? $store->state : null,
                 'zipcode' => $delivery && strlen(digits($input['zipcode'] ?? '')) === 8 ? digits($input['zipcode']) : null,
-                'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null,
+                'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null, 'at_door' => (int)($delivery && !empty($input['at_door'])),
                 'subtotal' => decimal($q['subtotal']), 'delivery_fee' => decimal($q['fee']), 'courier_fee' => decimal($q['courier_fee']),
                 'discount' => decimal($q['discount']), 'total' => decimal($q['total']), 'coupon_id' => $q['coupon_id'],
                 'payment_method' => $payment, 'change_for' => $change !== null ? decimal($change) : null, 'notes' => $text('notes', 255),

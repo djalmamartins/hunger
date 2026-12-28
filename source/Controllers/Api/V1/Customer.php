@@ -7,6 +7,7 @@ namespace Source\Controllers\Api\V1;
 use Source\Catalog\Cities;
 use Source\Catalog\Stores;
 use Source\Core\Connect;
+use Source\Delivery\Issues;
 use Source\Delivery\Tracking;
 use Source\Models\User;
 use Source\Orders\Checkout;
@@ -31,7 +32,9 @@ final class Customer extends Endpoint
                 $steps[$status] = self::at($o->{$column});
             }
         }
-        return ['id' => $o->uuid, 'number' => (int)$o->number, 'status' => $o->status, 'label' => Status::LABELS[$o->status], 'type' => $o->type, 'steps' => $steps,
+        $arrival = (new Issues(Connect::getInstance()))->arrival($o);
+        return ['id' => $o->uuid, 'number' => (int)$o->number, 'status' => $o->status, 'label' => Status::label($o), 'failed' => Status::failed($o), 'at_door' => (bool)$o->at_door,
+            'arrival' => $arrival ? ['arrived_at' => self::at($arrival->arrived_at), 'wait_until' => self::at($arrival->wait_until), 'message' => $arrival->message, 'coming_at' => self::at($arrival->coming_at)] : null, 'type' => $o->type, 'steps' => $steps,
             'store' => ['slug' => $o->store_slug, 'name' => $o->store, 'logo' => $o->store_logo ? asset($o->store_logo) : null, 'phone' => $o->store_phone ?? null],
             'items' => self::items($o), 'subtotal' => cents($o->subtotal), 'fee' => cents($o->delivery_fee), 'discount' => cents($o->discount), 'total' => cents($o->total),
             'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null, 'notes' => $o->notes, 'cancel_reason' => $o->cancel_reason,
@@ -60,7 +63,7 @@ final class Customer extends Endpoint
             $store = self::store($in);
             self::sameCity($store, $in);
             // Só estes campos são lidos: preço nunca vem do aplicativo.
-            $names = ['type', 'request_key', 'customer_name', 'customer_phone', 'street', 'address_number', 'complement', 'district', 'zipcode', 'payment_method', 'change_for', 'coupon', 'notes', 'lat', 'lng'];
+            $names = ['type', 'request_key', 'customer_name', 'customer_phone', 'street', 'address_number', 'complement', 'district', 'zipcode', 'payment_method', 'change_for', 'coupon', 'notes', 'lat', 'lng', 'at_door'];
             $fields = array_combine($names, array_map(static fn(string $k): string => self::str($in, $k), $names));
             $id = (new Checkout())->place($store, ['items' => (array)($in['items'] ?? [])] + $fields, $user->id, 'app');
             return self::view((new CustomerOrders($user->id))->find($id));
@@ -96,6 +99,16 @@ final class Customer extends Endpoint
         });
     }
 
+    /** "Estou descendo": o entregador vê que o cliente está a caminho. */
+    public function coming(array $data): void
+    {
+        $this->run(function () use ($data): array {
+            $user = $this->user();
+            (new Issues(Connect::getInstance()))->coming($this->order($user, $data));
+            return self::view($this->order($user, $data));
+        });
+    }
+
     public function review(array $data): void
     {
         $this->run(function (array $in) use ($data): array {
@@ -110,7 +123,7 @@ final class Customer extends Endpoint
         $stmt = Connect::getInstance()->prepare('SELECT * FROM customer_addresses WHERE user_id = :u ORDER BY id DESC');
         $stmt->execute(['u' => $userId]);
         return array_map(static fn(object $a): array => ['id' => (int)$a->id, 'label' => $a->label, 'street' => $a->street, 'number' => $a->number, 'complement' => $a->complement,
-            'district' => $a->district, 'city' => $a->city, 'state' => $a->state, 'zipcode' => $a->zipcode, 'point' => Tracking::point($a->lat, $a->lng)], $stmt->fetchAll());
+            'district' => $a->district, 'city' => $a->city, 'state' => $a->state, 'zipcode' => $a->zipcode, 'point' => Tracking::point($a->lat, $a->lng), 'at_door' => (bool)$a->at_door], $stmt->fetchAll());
     }
 
     public function addresses(array $data): void
@@ -137,7 +150,7 @@ final class Customer extends Endpoint
         $zip = digits(self::str($in, 'zipcode'));
         $point = Tracking::point($in['lat'] ?? null, $in['lng'] ?? null);
         return ['l' => $cut('label', 40) ?: 'Casa', 's' => $cut('street', 160), 'n' => $cut('number', 20), 'c' => $cut('complement', 80) ?: null, 'd' => $cut('district', 80),
-            'ci' => $city->city, 'st' => $city->state, 'z' => strlen($zip) === 8 ? $zip : null, 'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null];
+            'ci' => $city->city, 'st' => $city->state, 'z' => strlen($zip) === 8 ? $zip : null, 'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null, 'ad' => (int)!empty($in['at_door'])];
     }
 
     public function addAddress(array $data): void
@@ -148,7 +161,7 @@ final class Customer extends Endpoint
             if (count(self::addressList($user->id)) >= 20) {
                 throw new ValidationError('Você já tem 20 endereços salvos. Apague um para adicionar outro.');
             }
-            Connect::getInstance()->prepare('INSERT INTO customer_addresses (user_id, label, street, number, complement, district, city, state, zipcode, lat, lng) VALUES (:u, :l, :s, :n, :c, :d, :ci, :st, :z, :lat, :lng)')
+            Connect::getInstance()->prepare('INSERT INTO customer_addresses (user_id, label, street, number, complement, district, city, state, zipcode, lat, lng, at_door) VALUES (:u, :l, :s, :n, :c, :d, :ci, :st, :z, :lat, :lng, :ad)')
                 ->execute(['u' => $user->id] + $fields);
             return self::addressList($user->id);
         }, 201);
@@ -163,7 +176,7 @@ final class Customer extends Endpoint
             if (!in_array($id, array_column(self::addressList($user->id), 'id'), true)) {
                 throw self::notFound('Endereço não encontrado.');
             }
-            Connect::getInstance()->prepare('UPDATE customer_addresses SET label = :l, street = :s, number = :n, complement = :c, district = :d, city = :ci, state = :st, zipcode = :z, lat = :lat, lng = :lng WHERE id = :i AND user_id = :u')
+            Connect::getInstance()->prepare('UPDATE customer_addresses SET label = :l, street = :s, number = :n, complement = :c, district = :d, city = :ci, state = :st, zipcode = :z, lat = :lat, lng = :lng, at_door = :ad WHERE id = :i AND user_id = :u')
                 ->execute(['i' => $id, 'u' => $user->id] + self::addressFields($in));
             return self::addressList($user->id);
         });

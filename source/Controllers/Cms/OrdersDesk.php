@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Cms;
 
+use Source\Delivery\Issues;
 use Source\Orders\Handoff;
 use Source\Orders\OrderError;
 use Source\Orders\Orders;
@@ -57,7 +58,9 @@ final class OrdersDesk extends Desk
         }
         $o = Orders::attachItems(self::db(), [$o])[0];
         $this->render('order', ['title' => 'Pedido #' . $o->number, 'current' => 'pedidos', 'o' => $o,
-            'events' => self::rows('SELECT e.*, u.name AS user_name FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = :o ORDER BY e.id', ['o' => $o->id])]);
+            'events' => self::rows('SELECT e.*, u.name AS user_name FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = :o ORDER BY e.id', ['o' => $o->id]),
+            'issue' => (new Issues(self::db()))->open([$o])[(int)$o->id] ?? null, 'failure' => (new Issues(self::db()))->failed([$o])[(int)$o->id] ?? null,
+            'rating' => self::row('SELECT rating, reason FROM customer_ratings WHERE order_id = :o', ['o' => $o->id])]);
     }
 
     public function update(array $data): void
@@ -65,6 +68,7 @@ final class OrdersDesk extends Desk
         match ($data['do'] ?? '') {
             'release' => $this->release($data),
             'handoff' => $this->handoff($data),
+            'issue-close', 'issue-resolve', 'issue-review', 'issue-received' => $this->issue($data),
             default => $this->cancel($data),
         };
     }
@@ -92,6 +96,23 @@ final class OrdersDesk extends Desk
             $to = (new Handoff(self::db()))->withoutCode($o, $reason !== '' ? 'Equipe Hunger: ' . $reason : '', $this->user->id, (string)($data['payment_method'] ?? '') ?: null);
             Audit::record('update', 'orders', (int)$o->id, ['status' => $o->status], ['status' => $to, 'sem_codigo' => $reason]);
         }, 'Pedido liberado sem código.');
+    }
+
+    /** Problema na entrega: a equipe resolve, encerra dizendo de quem foi a falha, confere depois e confirma a volta do pedido. */
+    private function issue(array $data): void
+    {
+        $this->act($data, '/pedidos/' . (string)($data['id'] ?? ''), function () use ($data): void {
+            $o = $this->find($data) ?? throw new ValidationError('Pedido não encontrado.');
+            $issues = new Issues(self::db());
+            [$fault, $note] = [(string)($data['fault'] ?? ''), (string)($data['note'] ?? '')];
+            match ($data['do']) {
+                'issue-resolve' => $issues->resolve($o, $this->user->id),
+                'issue-close' => $issues->closeByTeam($o, $fault, $note, $this->user->id),
+                'issue-review' => $issues->review($o, $fault, !empty($data['release']), $note, $this->user->id),
+                'issue-received' => $issues->received($o),
+            };
+            Audit::record('update', 'delivery_issues', (int)$o->id, null, ['acao' => $data['do'], 'culpa' => $fault, 'nota' => $note]);
+        }, 'Entrega atualizada.');
     }
 
     private function cancel(array $data): void

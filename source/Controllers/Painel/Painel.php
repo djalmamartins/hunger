@@ -131,6 +131,7 @@ final class Painel extends Base
         $selected = $wanted === 'nenhum' ? null : $repo->find($wanted !== '' ? $wanted : (string)($this->firstNew($board)->uuid ?? ''));
         $vars = ['title' => 'Pedidos', 'current' => 'pedidos', 'board' => $board, 'selected' => $selected, 'type' => $type, 'q' => $q, 'stamp' => $repo->stamp(),
             'canManage' => Access::can('store.orders.manage', $this->user), 'canCounter' => $this->hasModule('balcao')];
+        $vars['returning'] = $repo->returning();
         $vars['team'] = $vars['canManage'] && (new StoreTeam())->members() !== [];
         $vars['codes'] = $vars['canManage'] ? $repo->codes(array_filter([...$board, $selected])) : [];
         $this->render('orders', $vars);
@@ -189,6 +190,15 @@ final class Painel extends Base
             }
             (new Orders())->handoff($id, $this->user->id, (string)($data['code'] ?? ''), $reason, (string)($data['payment_method'] ?? '') ?: null);
         }, 'Pedido liberado.', 'store.orders.manage');
+    }
+
+    /** Problema na entrega: a loja encerra, decide se o pedido volta e confirma a volta. */
+    public function deliveryIssue(array $data): void
+    {
+        $id = (string)$data['id'];
+        $do = (string)($data['do'] ?? '');
+        $this->act($data, 'pedidos', '/pedidos' . ($do === 'close' ? '?aberto=nenhum' : ''), fn() => (new Orders())->issue($id, $do, $this->user->id),
+            match ($do) { 'close' => 'Entrega encerrada. Diga se o pedido volta para a loja.', 'return' => 'O entregador vai trazer o pedido de volta.', 'received' => 'Volta confirmada.', default => 'O entregador foi avisado de que não precisa voltar.' }, 'store.orders.manage');
     }
 
     public function callCourier(array $data): void
