@@ -51,7 +51,8 @@ final class Courier extends Endpoint
             'charge' => $known ? ['total' => cents($o->total), 'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'payment_method' => $o->payment_method, 'paid' => Status::prepaid($o), 'change_for' => $o->change_for !== null ? cents($o->change_for) : null] : null,
             'notes' => $known ? $o->notes : null, 'pickup_code' => $o->pickup_code ?? null, 'completed_at' => self::at($o->completed_at ?? $o->cancelled_at),
             'at_door' => (bool)$o->at_door, 'arrived_at' => self::at($o->arrived_at), 'customer_coming_at' => self::at($o->coming_at), 'issue_reasons' => $o->issue_reasons ?? [], 'issue' => isset($o->issue) ? self::issue($o->issue) : null,
-            'result' => self::result($o), 'rate' => isset($o->rate_reasons) ? ['reasons' => $o->rate_reasons] : null];
+            'result' => self::result($o), 'rate' => isset($o->rate_reasons) ? ['reasons' => $o->rate_reasons] : null,
+            'receipt' => $o->status === Status::COMPLETED ? self::receipt($o) : null];
     }
 
     /** Dentro da corrida: em andamento leva o problema aberto; encerrada sem entregar, o resultado. */
@@ -71,6 +72,12 @@ final class Courier extends Endpoint
         $team = $o->courier_pool === 'store';
         return ['label' => Issues::REASONS[$i->reason]['label'], 'earning' => $team ? null : cents($i->earning), 'goods' => $i->goods, 'return_fee' => $team || $i->goods === 'discard' ? null : cents($i->return_fee),
             'decide_until' => $i->goods === 'pending' ? self::at(date('Y-m-d H:i:s', strtotime($i->closed_at) + 60 * Issues::DECIDE_MINUTES)) : null];
+    }
+
+    /** Como a entrega terminou. `code` nulo com `released` falso é entrega anterior ao registro do código. */
+    private static function receipt(object $o): array
+    {
+        return ['code' => $o->used_code, 'released' => $o->released ?? false, 'total' => cents($o->total), 'payment' => Status::RECEIVED[$o->received_method] ?? null];
     }
 
     public function show(array $data): void
