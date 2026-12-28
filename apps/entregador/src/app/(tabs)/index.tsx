@@ -3,7 +3,9 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
+import { roams, useCourier } from '@/courier';
 import { useDesk } from '@/desk';
+import { MoreRides } from '@/more-rides';
 import { RideCard } from '@/ride-card';
 import { SharingCard } from '@/sharing';
 import type { Ride } from '@/types';
@@ -13,6 +15,7 @@ type Tab = 'new' | 'route' | 'done';
 export default function Rides() {
   const { account } = useSession();
   const { desk, failed, reload } = useDesk();
+  const { profile } = useCourier();
   const [tab, setTab] = useState<Tab>('new');
   const [message, setMessage] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
@@ -29,6 +32,8 @@ export default function Rides() {
   };
   if (!desk) return <Screen bottomInset={false}>{failed ? <Empty icon="refresh" title="Sem conexão com o Hunger" text="Tentando de novo." /> : <ActivityIndicator size="large" color={brand.yellow} style={{ marginTop: 120 }} />}</Screen>;
   const e = desk.earnings;
+  const partner = profile?.status === 'approved';
+  const waiting = accepted ? desk.mine.filter((r) => r.status === 'ready') : [];
   return (
     <Screen bottomInset={false} onRefresh={refresh} refreshing={refreshing}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -40,15 +45,16 @@ export default function Rides() {
         <Image source={require('../../../assets/entregador.webp')} style={{ width: 64, height: 64, borderRadius: 32 }} contentFit="cover" />
         <View style={{ flex: 1 }}>
           <Text size={18} weight="semibold" numberOfLines={1}>{account?.name}</Text>
-          <Text size={13} soft>Entregador parceiro · {plural(e.total, 'entrega', 'entregas')}</Text>
+          <Text size={13} soft>{partner ? 'Entregador parceiro' : `Equipe ${profile?.teams.map((t) => t.name).join(', ') ?? ''}`} · {plural(e.total, 'entrega', 'entregas')}</Text>
         </View>
       </View>
-      <Numbers values={[['bag', String(e.today), 'Entregas hoje'], ['wallet', money(e.today_cents), 'Ganhos hoje'], ['bars', money(e.week.reduce((s, d) => s + d.cents, 0)), 'Em 7 dias']]} />
+      <Numbers values={[['bag', String(e.today), 'Entregas hoje'], ...(partner ? [['wallet', money(e.today_cents), 'Ganhos hoje'], ['bars', money(e.week.reduce((s, d) => s + d.cents, 0)), 'Em 7 dias']] as [IconName, string, string][] : [['bars', String(e.week.reduce((s, d) => s + d.n, 0)), 'Em 7 dias']] as [IconName, string, string][])]} />
       <TabRow tab={tab} onChange={(t) => (setTab(t), setMessage(null), setAccepted(false))} counts={{ new: desk.available.length, route: desk.mine.length }} />
       {/* Some quando a loja libera o pedido: a partir daí o destino é o cliente. */}
-      <Notice text={message ?? (accepted && desk.mine.some((r) => r.status === 'ready') ? 'Corrida aceita. Vá até a loja e fale o código de retirada.' : null)} />
-      {tab === 'new' && desk.online ? <SharingCard delivering={false} /> : null}
-      {tab === 'new' ? (desk.available.length ? desk.available.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : desk.online ? <Empty icon="clock" title="Nenhuma corrida nova agora" text="Deixe o aplicativo aberto: o sino toca quando uma loja chamar." /> : <Empty icon="pause" title="Você está indisponível" text="Fique disponível para receber corridas." />) : null}
+      <Notice text={message ?? (!waiting.length ? null : waiting[0].team ? 'Pedido aceito. Retire na loja e toque em “Saí para entregar”.' : 'Corrida aceita. Vá até a loja e fale o código de retirada.')} />
+      {tab === 'new' && desk.online && roams(profile) ? <SharingCard delivering={false} /> : null}
+      {tab === 'new' ? (desk.available.length ? desk.available.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : desk.online ? <Empty icon="clock" title={partner ? 'Nenhuma corrida nova agora' : 'Nenhum pedido novo agora'} text="Deixe o aplicativo aberto: o sino toca quando a loja chamar." /> : <Empty icon="pause" title="Você está indisponível" text={`Fique disponível para receber ${partner ? 'corridas' : 'os pedidos da loja'}.`} />) : null}
+      {tab === 'new' && !partner ? <MoreRides /> : null}
       {tab === 'route' ? (desk.mine.length ? desk.mine.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : <Empty icon="moto" title="Nenhuma entrega em andamento" />) : null}
       {tab === 'done' ? <Done /> : null}
     </Screen>
@@ -126,7 +132,7 @@ function Done() {
                 <Text size={12.5} soft>#{r.number}{r.completed_at ? ` · ${dayAndTime(r.completed_at)}` : ''}</Text>
                 <Text size={12.5} soft>{r.customer.name}</Text>
               </View>
-              <Text size={15} weight="bold">{money(r.earning)}</Text>
+              {r.earning === null ? <Text size={12.5} soft>Da sua loja</Text> : <Text size={15} weight="bold">{money(r.earning)}</Text>}
             </View>
           ))
         ) : (

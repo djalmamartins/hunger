@@ -4,7 +4,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const POINTS: [IconName, string][] = [['clock', 'Você escolhe quando ficar disponível'], ['wallet', 'O valor da corrida aparece antes de aceitar'], ['pin', 'Corridas de lojas da sua cidade']];
+const POINTS: [IconName, string][] = [['clock', 'Você escolhe quando ficar disponível'], ['wallet', 'O valor da corrida aparece antes de aceitar'], ['pin', 'Corridas de lojas da sua cidade'], ['store', 'Já entrega para uma loja? Use de graça com o código dela']];
 
 export default function Welcome() {
   const router = useRouter();

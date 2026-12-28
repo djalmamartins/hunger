@@ -55,7 +55,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
   const [delivering, setDelivering] = useState(false);
   const isNew = ride.charge === null && ride.status === 'ready';
 
-  const act = async (action: 'accept' | 'refuse') => {
+  const act = async (action: 'accept' | 'refuse' | 'advance') => {
     // Já está respondendo: o sino não precisa continuar.
     hush();
     setBusy(action);
@@ -83,8 +83,8 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
           <Text size={13} soft numberOfLines={2}>{ride.items.map((i) => (i.quantity > 1 ? `${i.quantity}x ${i.name}` : i.name)).join(' + ')}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text size={11.5} soft>Você ganha</Text>
-          <Text size={17} weight="bold">{money(ride.earning)}</Text>
+          {ride.earning === null ? <Icon name="store" size={20} color={brand.yellow} /> : <Text size={11.5} soft>Você ganha</Text>}
+          {ride.earning === null ? <Text size={12.5} weight="semibold">Da sua loja</Text> : <Text size={17} weight="bold">{money(ride.earning)}</Text>}
         </View>
       </View>
       {ride.pickup_code ? <SpokenCode title="Código de retirada" code={ride.pickup_code} hint="Fale este código na loja. Quando ela liberar o pedido, a tela muda sozinha." /> : null}
@@ -110,6 +110,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
             <Button label="Ver rota" icon="map" kind="quiet" onPress={() => router.push({ pathname: '/navigate', params: { ride: ride.id } })} style={{ flex: 1 }} />
             {(ride.status === 'ready' ? ride.store.phone : ride.customer.phone) ? <Button label="Ligar" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${ride.status === 'ready' ? ride.store.phone : ride.customer.phone}`)} style={{ flex: 1 }} /> : null}
           </View>
+          {ride.team && ride.status === 'ready' ? <Button label="Saí para entregar" icon="moto" busy={busy === 'advance'} onPress={() => act('advance')} /> : null}
           {ride.status === 'delivering' ? (
             <>
               <Button label="Entregar" onPress={() => setDelivering(true)} />

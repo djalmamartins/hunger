@@ -5,7 +5,9 @@ import { Linking, View } from 'react-native';
 
 import { useCourier } from '@/courier';
 import { useDesk } from '@/desk';
+import { MoreRides } from '@/more-rides';
 
+const STATUS = { none: 'Sem inscrição', draft: 'Sem inscrição', pending: 'Em análise', approved: 'Aprovado', rejected: 'Precisa de ajuste', blocked: 'Pausado' };
 const VEHICLE: Record<string, string> = { moto: 'Moto', bicicleta: 'Bicicleta', carro: 'Carro' };
 
 export default function Profile() {
@@ -27,13 +29,16 @@ export default function Profile() {
         <Row label="Nome" value={account.name} />
         <Row label="E-mail" value={account.email} />
         {account.phone ? <Row label="Celular" value={phoneMask(account.phone)} /> : null}
+        {profile.teams.length ? <Row label="Equipe" value={profile.teams.map((t) => t.name).join(', ')} /> : null}
         <Row label="Cidade" value={s.city ?? 'Não informada'} />
-        <Row label="Veículo" value={[VEHICLE[s.vehicle] ?? s.vehicle, s.plate].filter(Boolean).join(' · ')} />
+        {s.document ? <Row label="Veículo" value={[VEHICLE[s.vehicle] ?? s.vehicle, s.plate].filter(Boolean).join(' · ')} /> : null}
         {s.pix_key ? <Row label="Chave Pix" value={s.pix_key} /> : null}
-        <Row label="Cadastro" value="Aprovado" />
+        <Row label="Cadastro no Hunger" value={STATUS[profile.status]} />
       </View>
-      <Text size={13} soft>Para mudar cidade, veículo ou documentos, fale com a equipe do Hunger.</Text>
+      {profile.status === 'approved' ? <Text size={13} soft>Para mudar cidade, veículo ou documentos, fale com a equipe do Hunger.</Text> : null}
+      <MoreRides />
       <View>
+        <Row icon="store" label="Equipe da loja" onPress={() => router.push('/team')} />
         <Row icon="orders" label="Termos de uso" onPress={() => Linking.openURL(`${baseUrl}/termos`)} />
         <Row icon="help" label="Política de privacidade" onPress={() => Linking.openURL(`${baseUrl}/privacidade`)} />
         <Row icon="trash" label="Excluir minha conta" danger onPress={() => router.push('/close-account')} />
