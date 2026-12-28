@@ -1,11 +1,11 @@
-import { brand, Button, Icon, IconButton, Loaded, Logo, money, Photo, Screen, Text, Title, useLoad, useSession, useTheme } from '@hunger/shared';
+import { brand, Button, Icon, IconButton, Loaded, Logo, Photo, Screen, Text, Title, useLoad, useSession, useTheme } from '@hunger/shared';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useAddresses } from '@/addresses';
-import { StoreCard, StoreRow } from '@/parts';
+import { Price, StoreCard, StoreRow } from '@/parts';
 import type { Cuisine, Promotion, StoreSummary } from '@/types';
 
 export default function Home() {
@@ -122,10 +122,7 @@ function PromotionCard({ item }: { item: Promotion }) {
       <Photo url={item.image} height={110} />
       <Text size={13.5} weight="semibold" numberOfLines={1}>{item.name}</Text>
       <Text size={12} soft numberOfLines={1}>{item.store.name}</Text>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'baseline' }}>
-        <Text size={14} weight="bold">{money(item.promo_price ?? item.price)}</Text>
-        <Text size={12} soft style={{ textDecorationLine: 'line-through' }}>{money(item.price)}</Text>
-      </View>
+      <Price item={item} size={14} />
     </Pressable>
   );
 }

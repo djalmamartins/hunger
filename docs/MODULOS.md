@@ -11,7 +11,7 @@ Situação em 27/12/2026. "Base" diz de onde o módulo pode ser aproveitado.
 | Carrinho e pedido | Adicionais, cupom, taxa por bairro, entrega ou retirada, acompanhamento, avaliação | novo |
 | Pedidos em tempo real | Quadro com 5 etapas, detalhes, histórico, impressão, recusa com motivo | novo, conforme o desenho |
 | Balcão | Pedido feito na loja | novo |
-| Cardápio | Categorias, produtos, fotos, adicionais, pausar item | novo |
+| Cardápio | Categorias, produtos, fotos, escolhas com regra (tamanho, limite, meio a meio), pausar item | novo |
 | Clientes, avaliações, promoções, cupons | Telas do menu do painel | novo |
 | Horários e área de entrega | Abertura por dia, bairros, taxa, frete grátis | novo |
 | Vendas e relatórios | Por dia, produto, pagamento e tipo | novo |

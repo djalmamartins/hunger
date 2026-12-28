@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAddresses } from '@/addresses';
 import { useCart } from '@/cart';
-import { CartBar, eta, Quantity, Rating } from '@/parts';
+import { isFull, missing, pickedOptions, toggle, unitPrice } from '@/choice-rules';
+import { CartBar, eta, Price, Quantity, Rating } from '@/parts';
 import type { Product, Store } from '@/types';
 
 const TABS = ['Cardápio', 'Avaliações', 'Sobre'] as const;
@@ -160,15 +161,12 @@ function About({ store }: { store: Store }) {
 function ProductRow({ product, onPress }: { product: Product; onPress: () => void }) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${product.name}, ${money(product.promo_price ?? product.price)}`} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border, opacity: pressed ? 0.7 : 1 })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${product.name}, ${product.varies ? 'a partir de ' : ''}${money((product.promo_price ?? product.price) + product.extra)}`} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border, opacity: pressed ? 0.7 : 1 })}>
       <Photo url={product.image} size={82} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text size={15} weight="semibold">{product.name}</Text>
         {product.description ? <Text size={12.5} soft numberOfLines={2}>{product.description}</Text> : null}
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'baseline' }}>
-          <Text size={14.5} weight="bold">{money(product.promo_price ?? product.price)}</Text>
-          {product.promo_price !== null ? <Text size={12.5} soft style={{ textDecorationLine: 'line-through' }}>{money(product.price)}</Text> : null}
-        </View>
+        <Price item={product} size={14.5} />
       </View>
       <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: brand.yellow, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={20} color={brand.graphite} /></View>
     </Pressable>
@@ -187,13 +185,13 @@ function ProductForm({ store, product, onClose }: { store: Store; product: Produ
   const { cart, add } = useCart();
   const confirm = useConfirm();
   const [quantity, setQuantity] = useState(1);
-  const [options, setOptions] = useState<number[]>([]);
-  const picked = product.options.filter((o) => options.includes(o.id));
-  const unit = (product.promo_price ?? product.price) + picked.reduce((sum, o) => sum + o.price, 0);
+  const [picked, setPicked] = useState<number[]>([]);
+  const unit = unitPrice(product, picked);
+  const waiting = missing(product.groups, picked);
   const put = async () => {
     onClose();
     if (cart && cart.store.slug !== store.slug && !(await confirm({ title: 'Começar outro carrinho?', text: `Você já tem itens de ${cart.store.name}. Cada pedido é de uma loja só.`, confirm: `Trocar para ${store.name}`, cancel: 'Manter o carrinho' }))) return;
-    add({ slug: store.slug, name: store.name }, { product: product.id, name: product.name, image: product.image, unit, options: picked.map(({ id, name }) => ({ id, name })), quantity });
+    add({ slug: store.slug, name: store.name }, { product: product.id, name: product.name, image: product.image, unit, options: pickedOptions(product.groups, picked), quantity });
   };
   return (
     <>
@@ -202,18 +200,24 @@ function ProductForm({ store, product, onClose }: { store: Store; product: Produ
         <View style={{ padding: 18, gap: 10 }}>
           <Text size={20} weight="bold" accessibilityRole="header">{product.name}</Text>
           {product.description ? <Text soft>{product.description}</Text> : null}
-          <Text size={17} weight="bold">{money(product.promo_price ?? product.price)}</Text>
-          {product.options.length ? (
-            <View style={{ marginTop: 6 }}>
-              <Title>Adicionais</Title>
-              {product.options.map((o) => <Check key={o.id} label={o.price ? `${o.name}  + ${money(o.price)}` : o.name} checked={options.includes(o.id)} onChange={(on) => setOptions((l) => (on ? [...l, o.id] : l.filter((x) => x !== o.id)))} />)}
+          <Price item={product} size={17} />
+          {product.groups.map((g) => (
+            <View key={g.id} style={{ marginTop: 6 }}>
+              <Title>{g.name}</Title>
+              <Text size={12.5} soft>{[g.rule, g.note].filter(Boolean).join('. ')}</Text>
+              {g.options.map((o) => {
+                const checked = picked.includes(o.id);
+                // Sem preço de venda, a escolha obrigatória já é o preço; nos outros casos ela soma.
+                const price = o.price ? `  ${g.min && !product.price ? '' : '+ '}${money(o.price)}` : '';
+                return <Check key={o.id} label={o.name + price} checked={checked} disabled={!checked && isFull(g, picked)} onChange={() => setPicked((l) => toggle(g, l, o.id))} />;
+              })}
             </View>
-          ) : null}
+          ))}
         </View>
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', padding: 14, borderTopWidth: 1, borderTopColor: theme.border }}>
         <Quantity value={quantity} min={1} onChange={setQuantity} />
-        <Button label={store.open ? `Adicionar ${money(unit * quantity)}` : 'Loja fechada'} disabled={!store.open} onPress={put} style={{ flex: 1 }} />
+        <Button label={!store.open ? 'Loja fechada' : waiting ? `Falta escolher: ${waiting.name}` : `Adicionar ${money(unit * quantity)}`} disabled={!store.open || waiting !== null} onPress={put} style={{ flex: 1 }} />
       </View>
     </>
   );

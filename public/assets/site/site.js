@@ -6,7 +6,7 @@
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   let cart = { store: null, items: [] };
   try { cart = JSON.parse(localStorage.getItem(KEY)) || cart; } catch { }
-  const unit = i => i.price + i.options.reduce((s, o) => s + o.price, 0);
+  const unit = i => i.unit ?? i.price + i.options.reduce((s, o) => s + (o.price || 0), 0); // sem unit: carrinho guardado antes dos grupos
   const subtotal = () => cart.items.reduce((s, i) => s + unit(i) * i.qty, 0);
   const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); return h.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5'); };
   const save = () => { cart.key = uuid(); try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch { } draw(); document.dispatchEvent(new Event('cart')); };
@@ -39,16 +39,14 @@
   /* escolher item */
   const shop = $('[data-shop]'), pick = $('[data-pick]');
   if (shop && pick) {
-    const store = JSON.parse(shop.dataset.shop); let item, qty;
-    const chosen = () => $$('input:checked', pick).map(i => item.options[i.value]);
-    const total = () => { $('[data-qty]').textContent = qty; const b = $('[data-add]'); b.disabled = !store.open; b.textContent = store.open ? 'Adicionar ' + money((item.price + chosen().reduce((s, o) => s + o.price, 0)) * qty) : 'Loja fechada agora'; };
+    const store = JSON.parse(shop.dataset.shop); let item, qty, choice;
+    const total = () => { $('[data-qty]').textContent = qty; const b = $('[data-add]'); const missing = choice.missing(); b.disabled = !store.open || !!missing; b.textContent = !store.open ? 'Loja fechada agora' : missing ? 'Falta escolher: ' + missing : 'Adicionar ' + money(choice.unit() * qty); };
     $$('[data-item]').forEach(b => b.onclick = () => {
       item = JSON.parse(b.dataset.item); qty = 1;
       const img = $('[data-pick-img]'); img.hidden = !item.image; if (item.image) img.src = item.image;
       $('[data-pick-name]').textContent = item.name; $('[data-pick-desc]').textContent = item.description || '';
-      const f = $('[data-pick-options]'); f.hidden = !item.options.length; $$('label', f).forEach(l => l.remove());
-      item.options.forEach((o, i) => f.append(el('label', {}, el('input', { type: 'checkbox', value: i, onchange: total }), o.name, el('span', { textContent: o.price ? '+ ' + money(o.price) : 'grátis' }))));
-      total(); pick.showModal();
+      choice = HungerChoices($('[data-pick-options]'), item, total);
+      total(); pick.showModal(); pick.scrollTop = 0;
     });
     $('[data-less]').onclick = () => { qty = Math.max(1, qty - 1); total(); };
     $('[data-plus]').onclick = () => { qty = Math.min(99, qty + 1); total(); };
@@ -56,8 +54,8 @@
       if (pick.returnValue !== 'add') return; pick.returnValue = '';
       if (cart.store && cart.store.slug !== store.slug) cart = { store: null, items: [] };
       cart.store = { slug: store.slug, name: store.name };
-      const options = chosen(), same = cart.items.find(i => i.id === item.id && i.options.map(o => o.id).join() === options.map(o => o.id).join());
-      same ? same.qty += qty : cart.items.push({ id: item.id, name: item.name, price: item.price, image: item.image, options, qty });
+      const options = choice.picked(), same = cart.items.find(i => i.id === item.id && i.options.map(o => o.id).join() === options.map(o => o.id).join());
+      same ? same.qty += qty : cart.items.push({ id: item.id, name: item.name, unit: choice.unit(), image: item.image, options, qty });
       save(); drawer.showModal();
     };
   }

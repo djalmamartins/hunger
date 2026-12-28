@@ -57,7 +57,7 @@ function Details({ ride }: { ride: Ride }) {
       <Row label="Seu ganho" value={gain === null ? 'Combinado com a loja' : money(gain)} />
       <View style={{ gap: 6 }}>
         <Text weight="semibold">Itens</Text>
-        {ride.items.map((i, n) => <Text key={n} soft>{i.quantity}x {i.name}{i.options ? ` (${i.options})` : ''}</Text>)}
+        {ride.items.map((i, n) => <Text key={n} soft>{i.quantity}x {i.name}{i.options ? ` (${i.options.replaceAll('\n', ' · ')})` : ''}</Text>)}
       </View>
     </>
   );

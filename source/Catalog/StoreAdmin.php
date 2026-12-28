@@ -97,12 +97,10 @@ final class StoreAdmin extends TenantRepository
     public function menu(): array
     {
         $cats = $this->all('SELECT * FROM menu_categories WHERE {scope} ORDER BY position, id');
-        $options = $products = [];
-        foreach ($this->all('SELECT * FROM product_options WHERE {scope} ORDER BY id') as $o) {
-            $options[(int)$o->product_id][] = $o;
-        }
-        foreach ($this->all('SELECT * FROM products WHERE {scope} AND deleted_at IS NULL ORDER BY position, id') as $p) {
-            $p->options = $options[(int)$p->id] ?? [];
+        $products = [];
+        $all = $this->all('SELECT * FROM products WHERE {scope} AND deleted_at IS NULL ORDER BY position, id');
+        Choices::attach($this->db(), $all, true);
+        foreach ($all as $p) {
             $products[(int)$p->category_id][] = $p;
         }
         foreach ($cats as $c) {
@@ -115,7 +113,7 @@ final class StoreAdmin extends TenantRepository
     {
         $p = $this->all('SELECT * FROM products WHERE {scope} AND uuid = :u AND deleted_at IS NULL', ['u' => $uuid])[0] ?? null;
         if ($p !== null) {
-            $p->options = $this->all('SELECT * FROM product_options WHERE {scope} AND product_id = :p ORDER BY id', ['p' => $p->id]);
+            Choices::attach($this->db(), [$p], true);
         }
         return $p;
     }
@@ -151,19 +149,17 @@ final class StoreAdmin extends TenantRepository
         } elseif ($row['promo_price'] !== null && cents($row['promo_price']) >= cents($row['price'])) {
             throw new ValidationError('O preço promocional precisa ser menor que o preço normal.');
         }
-        $options = [];
-        foreach ((array)($d['option_name'] ?? []) as $i => $name) {
-            $name = mb_substr(trim((string)$name), 0, 80);
-            if ($name !== '') {
-                $price = trim((string)($d['option_price'][$i] ?? ''));
-                $options[] = ['name' => $name, 'price' => $price === '' ? '0.00' : self::price(['p' => $price], 'p', 'Confira o preço do adicional ' . $name . '.')];
-            }
+        // O último campo do formulário prova que ele chegou inteiro; sem ele, salvar apagaria opções.
+        if (!isset($d['groups_end']) && (isset($d['groups']) || isset($d['option_name']))) {
+            throw new ValidationError('O formulário não chegou completo. Abra o produto de novo e repita a mudança.');
         }
+        $groups = isset($d['groups_end']) ? Choices::fromForm((array)($d['groups'] ?? [])) : null;
         $image = self::storeImage($file);
         if ($image !== null) {
             $row['image'] = $image;
         }
         $db = $this->db();
+        $before = null;
         $db->beginTransaction();
         try {
             if ($uuid === null) {
@@ -173,16 +169,48 @@ final class StoreAdmin extends TenantRepository
                 $before = $this->product($uuid) ?? throw new ValidationError('Produto não encontrado.');
                 $id = (int)$before->id;
                 $this->run('UPDATE products SET ' . implode(', ', array_map(static fn(string $k): string => "{$k} = :{$k}", array_keys($row))) . ' WHERE {scope} AND id = :id', $row + ['id' => $id]);
-                $this->run('DELETE FROM product_options WHERE {scope} AND product_id = :p', ['p' => $id]);
                 Audit::record('update', 'products', $id, array_intersect_key((array)$before, $row), $row);
             }
-            foreach ($options as $o) {
-                $this->insert('product_options', $o + ['product_id' => $id]);
+            if ($groups !== null) {
+                $this->saveGroups($id, $before->groups ?? [], $groups);
             }
             $db->commit();
         } catch (\Throwable $e) {
             $db->rollBack();
             throw $e;
+        }
+    }
+
+    /** Grupo e opção que continuam mantêm o id: é ele que está nos carrinhos já montados. @param list<object> $before */
+    private function saveGroups(int $product, array $before, array $groups): void
+    {
+        $old = ['option_groups' => array_map(static fn(object $g): int => (int)$g->id, $before), 'product_options' => []];
+        $parent = [];
+        foreach ($before as $g) {
+            foreach ($g->options as $o) {
+                $old['product_options'][] = (int)$o->id;
+                $parent[(int)$o->id] = (int)$g->id;
+            }
+        }
+        $kept = ['option_groups' => [], 'product_options' => []];
+        $put = function (string $table, int $id, array $row) use ($old, &$kept): int {
+            if (in_array($id, $old[$table], true) && !in_array($id, $kept[$table], true)) {
+                $this->run("UPDATE {$table} SET " . implode(', ', array_map(static fn(string $k): string => "{$k} = :{$k}", array_keys($row))) . ' WHERE {scope} AND id = :id', $row + ['id' => $id]);
+            } else {
+                $id = $this->insert($table, $row);
+            }
+            return $kept[$table][] = $id;
+        };
+        foreach ($groups as $g) {
+            $group = $put('option_groups', $g['id'], $g['row'] + ['product_id' => $product]);
+            foreach ($g['options'] as $o) {
+                $put('product_options', ($parent[$o['id']] ?? 0) === $group ? $o['id'] : 0, $o['row'] + ['product_id' => $product, 'group_id' => $group]);
+            }
+        }
+        foreach ($old as $table => $ids) {
+            foreach (array_diff($ids, $kept[$table]) as $id) {
+                $this->run("DELETE FROM {$table} WHERE {scope} AND id = :id", ['id' => $id]);
+            }
         }
     }
 

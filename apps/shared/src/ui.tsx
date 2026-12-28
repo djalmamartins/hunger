@@ -181,10 +181,10 @@ export function Choice({ label, detail, icon, selected, onPress }: { label: stri
   );
 }
 
-export function Check({ label, detail, checked, onChange }: { label: string; detail?: string; checked: boolean; onChange: (value: boolean) => void }) {
+export function Check({ label, detail, checked, disabled = false, onChange }: { label: string; detail?: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} disabled={disabled} onPress={() => onChange(!checked)} style={{ opacity: disabled ? 0.45 : 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: checked ? 0 : 2, borderColor: theme.textSoft, backgroundColor: checked ? brand.yellow : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{checked ? <Icon name="check" size={17} color={brand.graphite} /> : null}</View>
       <View style={{ flex: 1 }}>
         <Text size={13.5} weight={detail ? 'semibold' : 'regular'}>

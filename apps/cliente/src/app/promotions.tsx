@@ -1,7 +1,8 @@
-import { Empty, Header, Loaded, money, Photo, Screen, Text, useLoad, useTheme } from '@hunger/shared';
+import { Empty, Header, Loaded, Photo, Screen, Text, useLoad, useTheme } from '@hunger/shared';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { Price } from '@/parts';
 import type { Promotion } from '@/types';
 
 export default function Promotions() {
@@ -19,10 +20,7 @@ export default function Promotions() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text size={15} weight="semibold">{p.name}</Text>
                   <Text size={13} soft>{p.store.name}</Text>
-                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'baseline' }}>
-                    <Text size={15} weight="bold">{money(p.promo_price ?? p.price)}</Text>
-                    <Text size={13} soft style={{ textDecorationLine: 'line-through' }}>{money(p.price)}</Text>
-                  </View>
+                  <Price item={p} size={15} />
                 </View>
               </Pressable>
             ))

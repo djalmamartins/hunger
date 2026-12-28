@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { useCart } from './cart';
-import type { Order, Status, StoreSummary } from './types';
+import type { Order, Product, Status, StoreSummary } from './types';
 
 export const eta = (range: [number, number] | null) => (range ? `${range[0]}–${range[1]} min` : null);
 
@@ -15,6 +15,17 @@ export function Rating({ value, reviews, size = 13 }: { value: number | null; re
       <Icon name="star" size={size + 1} color={brand.yellow} fill />
       <Text size={size} weight="semibold">{label}</Text>
       {reviews !== undefined ? <Text size={size} soft>({reviews})</Text> : null}
+    </View>
+  );
+}
+
+/** Com escolha obrigatória de preços diferentes, mostra o menor valor possível. */
+export function Price({ item, size }: { item: Product; size: number }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, alignItems: 'baseline' }}>
+      {item.varies ? <Text size={size - 2} soft>A partir de</Text> : null}
+      <Text size={size} weight="bold">{money((item.promo_price ?? item.price) + item.extra)}</Text>
+      {item.promo_price !== null ? <Text size={size - 2} soft style={{ textDecorationLine: 'line-through' }}>{money(item.price + item.extra)}</Text> : null}
     </View>
   );
 }
