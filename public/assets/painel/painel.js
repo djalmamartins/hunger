@@ -26,6 +26,17 @@
     field.addEventListener('input', () => show(true)); show(false);
   });
 
+  /* entrega: o cliente paga a soma do que é do entregador com o que a loja quer ganhar */
+  $$('[data-delivery]').forEach(form => {
+    const pay = $('[name=courier_pay]', form), gain = $('[name=store_gain]', form), sum = $('[data-sum]', form);
+    const show = () => {
+      const p = cents(pay.value), g = cents(gain.value); sum.textContent = ''; if (!p) return;
+      const total = document.createElement('b'); total.textContent = `O cliente paga ${real(p + g)}.`;
+      sum.append(total, g ? ` ${real(p)} para o entregador e ${real(g)} para a loja.` : ' Tudo vai para o entregador.');
+    };
+    pay.oninput = gain.oninput = show; show();
+  });
+
   /* ponto da loja no mapa */
   $$('[data-point]').forEach(box => {
     const field = $('[name=point]', box), note = $('[data-point-note]', box), see = $('[data-see]', box);

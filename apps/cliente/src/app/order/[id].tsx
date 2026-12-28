@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { useOrderAlerts } from '@/order-alerts';
 import { arrivedTitle, courierName } from '@/order-alerts-rules';
-import { isOpen, Rating, stepsOf, Totals } from '@/parts';
+import { isOpen, Rating, Split, stepsOf, Totals } from '@/parts';
 import { Tracker } from '@/tracker';
 import type { Arrival, Order } from '@/types';
 
@@ -124,6 +124,7 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
       </View>
       {order.notes ? <Text soft>Observação: {order.notes}</Text> : null}
       <Totals values={{ ...order, pickup: order.type !== 'delivery' }} />
+      {order.split?.length ? <Split lines={order.split} total={order.total} /> : null}
       <Text soft>Pagamento: {order.payment}{order.change_for ? `, troco para ${money(order.change_for)}` : ''}</Text>
       {order.address ? <Text soft>Entrega em {[order.address.street, order.address.number, order.address.complement].filter(Boolean).join(', ')} – {order.address.district}</Text> : null}
       <Text size={12.5} soft>Pedido feito: {dayAndTime(order.steps.new!)}</Text>

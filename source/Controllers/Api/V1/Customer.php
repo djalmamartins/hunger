@@ -14,6 +14,7 @@ use Source\Orders\Checkout;
 use Source\Orders\CustomerOrders;
 use Source\Orders\OrderError;
 use Source\Orders\Status;
+use Source\Platform\Commission;
 use Source\Support\ValidationError;
 
 /** Aplicativo do cliente: prévia do total, pedidos, avaliação, endereços e favoritos. */
@@ -36,7 +37,7 @@ final class Customer extends Endpoint
         return ['id' => $o->uuid, 'number' => (int)$o->number, 'status' => $o->status, 'label' => Status::label($o), 'failed' => Status::failed($o), 'at_door' => (bool)$o->at_door,
             'arrival' => $arrival ? ['arrived_at' => self::at($arrival->arrived_at), 'wait_until' => self::at($arrival->wait_until), 'message' => $arrival->message, 'coming_at' => self::at($arrival->coming_at)] : null, 'type' => $o->type, 'steps' => $steps,
             'store' => ['slug' => $o->store_slug, 'name' => $o->store, 'logo' => $o->store_logo ? asset($o->store_logo) : null, 'phone' => $o->store_phone ?? null],
-            'items' => self::items($o), 'subtotal' => cents($o->subtotal), 'fee' => cents($o->delivery_fee), 'discount' => cents($o->discount), 'total' => cents($o->total),
+            'items' => self::items($o), 'subtotal' => cents($o->subtotal), 'fee' => cents($o->delivery_fee), 'discount' => cents($o->discount), 'total' => cents($o->total), 'split' => Commission::splitLines($o, $o->store),
             'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null, 'notes' => $o->notes, 'cancel_reason' => $o->cancel_reason,
             'eta' => [self::at(date('Y-m-d H:i:s', strtotime($o->created_at) + 60 * (int)$o->eta_min)), self::at(date('Y-m-d H:i:s', strtotime($o->created_at) + 60 * (int)$o->eta_max))],
             'address' => $o->street !== null ? ['street' => $o->street, 'number' => $o->address_number, 'complement' => $o->complement, 'district' => $o->district, 'city' => $o->city, 'state' => $o->state] : null,
