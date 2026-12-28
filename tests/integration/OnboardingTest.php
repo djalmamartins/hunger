@@ -69,7 +69,7 @@ final class OnboardingTest extends TestCase
         self::assertSame((int)$store->id, TenantContext::storeId());
         $admin = new StoreAdmin();
         $admin->saveHours(['on' => [1 => 1], 'opens' => [1 => '18:00'], 'closes' => [1 => '23:00']]);
-        $admin->saveArea(['district' => 'Centro', 'fee' => '6,00', 'eta_min' => 30, 'eta_max' => 40]);
+        $admin->saveArea(['district' => 'Centro', 'courier_pay' => '6,00', 'eta_min' => 30, 'eta_max' => 40]);
         $admin->addCategory(['name' => 'Massas']);
         $admin->saveProduct(null, ['name' => 'Lasanha', 'price' => '39,90', 'category_id' => $admin->menu()[0]->id, 'available' => 1], null);
         $on->publish($this->row($made['store']));
