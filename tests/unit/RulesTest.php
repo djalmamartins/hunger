@@ -7,6 +7,7 @@ namespace Tests\unit;
 use PHPUnit\Framework\TestCase;
 use Source\Catalog\Stores;
 use Source\Orders\Status;
+use Source\Platform\Commission;
 use Source\Support\Surface;
 
 /** Regras puras: situação do pedido, horário, dinheiro e ambiente pelo endereço. */
@@ -21,6 +22,20 @@ final class RulesTest extends TestCase
         self::assertFalse(Status::allows('new', 'completed', 'delivery'));
         self::assertFalse(Status::allows('delivering', 'cancelled', 'delivery'));
         self::assertFalse(Status::allows('completed', 'new', 'delivery'));
+    }
+
+    public function testSuggestedPriceNeverLeavesTheStoreShort(): void
+    {
+        self::assertSame(3261, Commission::priceFor(3000, 800));
+        self::assertSame(3410, Commission::priceFor(3000, 1200));
+        self::assertSame([3000, null], [Commission::priceFor(3000, 0), Commission::priceFor(3000, 10000)]);
+        foreach ([800, 1200, 1250, 1999] as $rate) {
+            for ($net = 1; $net < 6000; $net += 7) {
+                $price = Commission::priceFor($net, $rate);
+                self::assertGreaterThanOrEqual($net, $price - Commission::of($price, $rate));
+            }
+        }
+        self::assertSame(['8', '12,5', '0'], [Commission::label(800), Commission::label(1250), Commission::label(0)]);
     }
 
     public function testOpeningHoursPastMidnight(): void

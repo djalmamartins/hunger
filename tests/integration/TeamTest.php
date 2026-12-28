@@ -16,6 +16,7 @@ use Source\Delivery\Tracking;
 use Source\Models\User;
 use Source\Orders\Checkout;
 use Source\Orders\CustomerOrders;
+use Source\Orders\Metrics;
 use Source\Orders\OrderError;
 use Source\Orders\Orders;
 use Source\Support\ValidationError;
@@ -173,5 +174,24 @@ final class TeamTest extends TestCase
         $this->refused(fn() => $desk->accept($uuid));
         $after = CourierDesk::forUser(self::PERSON);
         self::assertSame([false, 0, []], [$after->canWork(), (int)$after->courier->is_online, $after->available()]);
+    }
+
+    public function testCommissionSkipsDeliveryAndTheFeeGoesToWhoDelivered(): void
+    {
+        $this->order();
+        $this->order();
+        $this->order();
+        $this->db->exec("INSERT INTO coupons (tenant_id, store_id, code, type, value) SELECT tenant_id, id, 'FRETEZERO', 'shipping', 0 FROM stores WHERE id = 1");
+        $coupon = (int)$this->db->lastInsertId();
+        $ids = $this->db->query('SELECT id FROM orders ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+        $courier = (int)$this->db->query('SELECT id FROM couriers ORDER BY id LIMIT 1')->fetchColumn();
+        $this->db->exec("UPDATE orders SET status = 'completed', courier_id = {$courier}, subtotal = 100, delivery_fee = 6, courier_fee = 6, discount = 0, total = 106");
+        $this->db->exec("UPDATE orders SET courier_pool = 'store' WHERE id = {$ids[1]}");
+        $this->db->exec("UPDATE orders SET coupon_id = {$coupon}, discount = 6, total = 100 WHERE id = {$ids[2]}");
+        $share = (new Metrics())->share(30, 800);
+        $this->db->exec("UPDATE orders SET coupon_id = NULL");
+        $this->db->exec("DELETE FROM coupons WHERE id = {$coupon}");
+        // Três pedidos: entregador do Hunger, equipe da loja e entrega grátis levada pelo Hunger.
+        self::assertSame(['n' => 3, 'products' => 30000, 'discount' => 600, 'fees' => 1800, 'rate' => 800, 'commission' => 2400, 'couriers' => 1200, 'net' => 27600], $share);
     }
 }

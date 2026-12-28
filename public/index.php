@@ -126,6 +126,8 @@ switch (Surface::current()) {
         $route->post('/horarios', 'Painel:saveHours');
         $route->get('/area-de-entrega', 'Painel:areas');
         $route->post('/area-de-entrega', 'Painel:saveArea');
+        $route->get('/entregadores', 'Painel:couriers');
+        $route->post('/entregadores', 'Painel:saveCouriers');
         $route->get('/equipe', 'Painel:team');
         $route->post('/equipe', 'Painel:saveTeam');
         $route->get('/configuracoes', 'Painel:settings');

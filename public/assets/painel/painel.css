@@ -75,3 +75,7 @@ dialog{border:0;border-radius:16px;padding:22px;width:min(420px,calc(100% - 28px
 .l1 small{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .point{display:grid;gap:8px}.point p{display:flex;flex-wrap:wrap;gap:8px;margin:0}.point small{font-size:12.5px;color:#5d5f66}
 .l1{gap:4px}.l1 .type{padding:2px 5px;gap:3px;font-size:10px}
+.do:has([name=pool]){grid-auto-flow:row}
+.own{display:flex;gap:18px;align-items:center;justify-content:space-between}.own p{margin:6px 0 0}.invite{display:grid;gap:10px;justify-items:start;border:1px solid #f3d978;background:#fff7db}.invite strong{font-size:34px;letter-spacing:.1em;line-height:1.2}
+@media (max-width:600px){.own{display:grid}.own .btn{width:100%}}
+.gain{display:block;font-size:12.500px;font-weight:400;color:#565963;line-height:1.45}.gain:empty{display:none}.gain .btn{display:flex;width:max-content;margin-top:7px}.share small{display:block}.row2:has(.gain:not(:empty)){align-items:start}

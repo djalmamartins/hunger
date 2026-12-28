@@ -67,13 +67,13 @@ final class Business
             $c->sales = $c->orders = $c->commission = 0;
         }
         foreach ($this->rows("SELECT tenant_id, DATE_FORMAT(created_at, '%Y-%m') AS m, SUM(status = 'completed') AS n, SUM(status = 'cancelled') AS x, COALESCE(SUM(IF(status = 'completed', subtotal - discount, 0)), 0) AS v,
-            COALESCE(SUM(IF(status = 'completed' AND type <> 'counter', subtotal - discount, 0)), 0) AS base
-            FROM orders WHERE created_at >= :from GROUP BY tenant_id, m", ['from' => array_key_first($out) . '-01']) as $r) {
+            COALESCE(SUM(IF(status = 'completed', " . Commission::BASE . ", 0)), 0) AS base
+            FROM orders o WHERE created_at >= :from GROUP BY tenant_id, m", ['from' => array_key_first($out) . '-01']) as $r) {
             if (!isset($out[$r->m])) {
                 continue;
             }
             $sales = cents($r->v);
-            $commission = (int)round(cents($r->base) * (float)$companies[(int)$r->tenant_id]->percent / 100);
+            $commission = Commission::of(cents($r->base), cents($companies[(int)$r->tenant_id]->percent));
             $out[$r->m]['sales'] += $sales;
             $out[$r->m]['orders'] += (int)$r->n;
             $out[$r->m]['cancelled'] += (int)$r->x;
