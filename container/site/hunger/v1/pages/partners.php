@@ -16,7 +16,8 @@ $steps = [['O pedido cai no painel', 'Você vê os itens, a observação do clie
         <p class="pitch-price"><b><?= Commission::label($plan['rate']) ?>%</b><span>sobre os produtos<br><?= $plan['monthly'] > 0 ? '+ ' . money($plan['monthly']) . ' por mês' : 'sem mensalidade' ?></span></p>
         <?php if ($more): ?><p class="pitch-more">Tudo do <?= $this->e($plans[$i - 1]['name']) ?>, mais:</p><?php endif; ?>
         <ul><?php foreach ($more ? array_diff($plan['modules'], $plans[$i - 1]['modules']) : $plan['modules'] as $module): ?><li><?= Icon::svg('check', 20) ?><span><b><?= Modules::CATALOG[$module][0] ?></b><?= Modules::CATALOG[$module][1] ?></span></li><?php endforeach; ?></ul></article><?php endforeach; ?></div>
-    <?php if ($even): ?><p class="pitch-even">Vende mais de <?= money($even) ?> em produtos por mês pelo Hunger? O <?= $this->e($high['name']) ?> já sai mais barato.</p><?php endif; ?></section>
+    <?php if ($even): ?><p class="pitch-even">Vende mais de <?= money($even) ?> em produtos por mês pelo Hunger? O <?= $this->e($high['name']) ?> já sai mais barato.</p><?php endif; ?>
+    <p class="pitch-even">Não gostou do tempero? Saia quando quiser, sem multa.</p></section>
 <section class="pitch-sum" id="conta" data-sum="<?= $this->e(json_encode(array_map(static fn(array $p): array => ['name' => $p['name'], 'rate' => $p['rate'], 'monthly' => $p['monthly']], $plans))) ?>"><div class="wrap"><div><h2>A conta chega antes do prato.</h2><p>Troque os números pelos da sua loja.</p>
     <form class="form"><?php if (count($plans) > 1): ?><fieldset><legend>Plano</legend><?php foreach ($plans as $i => $plan): ?><label><input type="radio" name="plan" value="<?= $i ?>"<?= $i === 0 ? ' checked' : '' ?>><span><?= $this->e($plan['name']) ?></span></label><?php endforeach; ?></fieldset><?php endif; ?>
         <div class="row2"><label>Produtos em um pedido (R$)<input name="products" inputmode="decimal" value="45,00" maxlength="10" autocomplete="off"></label><label>Pedidos por mês<input name="orders" inputmode="numeric" value="100" maxlength="5" autocomplete="off"></label></div>
@@ -45,6 +46,7 @@ $steps = [['O pedido cai no painel', 'Você vê os itens, a observação do clie
     'Preciso aumentar meus preços?' => $low ? 'Você decide. No cardápio, o painel sugere o preço que cobre a comissão. Para ficar com ' . money(3000) . ' no ' . $low['name'] . ', por exemplo, ele sugere ' . money((int)Commission::priceFor(3000, $low['rate'])) . '.' : null,
     'Como o cliente paga?' => 'Na entrega ou na retirada, com Pix, cartão ou dinheiro. O pagamento antecipado com cartão ainda não está disponível.',
     'Como eu acerto a comissão com o Hunger?' => 'A forma e a data da cobrança ainda estão sendo definidas. A equipe explica tudo antes de a loja entrar no ar.',
+    'E se eu quiser sair?' => 'Você sai quando quiser, sem multa. É só terminar os pedidos em andamento e acertar o que já foi vendido.',
     'E se o cliente ganhar entrega grátis?' => 'Você escolhe se oferece e a partir de qual valor. Nesse pedido, quem paga o entregador é a loja.',
     'Só restaurante pode vender?' => 'Não. Mercados também têm espaço no Hunger.',
     'Em quais cidades tem?' => 'O Hunger começa por Conselheiro Lafaiete, em Minas Gerais. É de outra cidade? Pode deixar o contato também.',
