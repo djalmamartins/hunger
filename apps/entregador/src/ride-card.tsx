@@ -8,6 +8,9 @@ import { useDesk } from './desk';
 import { SharingCard, useSharing } from './sharing';
 import type { Ride } from './types';
 
+/** Tela de parabéns; ela mesma atualiza as corridas e decide para onde ir. */
+export const delivered = (ride: Ride) => ({ pathname: '/delivered' as const, params: { ride: ride.id, ...(ride.earning === null ? {} : { earning: String(ride.earning) }) } });
+
 /** Endereço do próximo ponto: a loja antes da retirada, o cliente depois. */
 export function destination(ride: Ride): string {
   const place = ride.status === 'ready' ? [ride.store.address, ride.store.district] : [ride.customer.address, ride.customer.district];
@@ -116,10 +119,9 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
               <Button label="Entregar" onPress={() => setDelivering(true)} />
               {/* Montado só quando aberto: cada tentativa começa limpa. */}
               {delivering ? (
-                <DeliverSheet ride={ride} open onClose={() => setDelivering(false)} onDone={async (status) => {
+                <DeliverSheet ride={ride} open onClose={() => setDelivering(false)} onDone={async () => {
                   setDelivering(false);
-                  await reload();
-                  onMoved?.(status);
+                  router.push(delivered(ride));
                 }} />
               ) : null}
             </>

@@ -1,6 +1,6 @@
 import { api, brand, Empty, errorText, Icon, Loaded, Logo, money, Notice, Photo, plural, Screen, Text, useLoad, useSession, useTheme, dayAndTime, type IconName } from '@hunger/shared';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { roams, useCourier } from '@/courier';
@@ -25,9 +25,14 @@ export default function Rides() {
     await reload();
     setRefreshing(false);
   };
+  // Acabaram as entregas: a tela principal volta para as corridas novas.
+  const riding = !!desk?.mine.length;
+  useEffect(() => {
+    if (!riding) setTab((t) => (t === 'route' ? 'new' : t));
+  }, [riding]);
   const moved = (status: string) => {
     setAccepted(status === 'ready');
-    setMessage(status === 'completed' ? 'Entrega concluída. Bom trabalho!' : null);
+    setMessage(null);
     if (status === 'ready') setTab('route');
   };
   if (!desk) return <Screen bottomInset={false}>{failed ? <Empty icon="refresh" title="Sem conexão com o Hunger" text="Tentando de novo." /> : <ActivityIndicator size="large" color={brand.yellow} style={{ marginTop: 120 }} />}</Screen>;
