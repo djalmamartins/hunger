@@ -35,10 +35,10 @@ final class Handoff
         };
     }
 
-    /** Próxima passagem de um pedido em aberto, ou nulo. */
+    /** Próxima passagem de um pedido em aberto, ou nulo. Depois da entrega não há código: ele é apagado, e pedir de novo criaria outro número. */
     public static function next(object $order): ?string
     {
-        return self::required($order, self::target($order));
+        return in_array($order->status, [Status::READY, Status::DELIVERING], true) ? self::required($order, self::target($order)) : null;
     }
 
     private static function target(object $order): string
