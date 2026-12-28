@@ -6,14 +6,14 @@ import { useCourier } from '@/courier';
 import { useDesk } from '@/desk';
 import { ApplicationStatus } from '@/application-status';
 
-/** Porta de entrada: sem conta vai para a apresentação; sem aprovação, para a inscrição; aprovado, para as corridas. */
+/** Porta de entrada: sem conta vai para a apresentação; sem aprovação nem equipe de loja, para a inscrição; o resto, para as corridas. */
 export default function TabsLayout() {
   const { account } = useSession();
   const { profile, failed, reload } = useCourier();
   const { desk } = useDesk();
   if (!account) return <Redirect href="/welcome" />;
   if (!profile) return <Screen>{failed ? <Empty icon="refresh" title="Sem conexão com o Hunger" text="Confira a internet e tente de novo." action="Tentar de novo" onAction={reload} /> : <ActivityIndicator size="large" color="#FFC400" style={{ marginTop: 120 }} />}</Screen>;
-  if (profile.status !== 'approved') return <ApplicationStatus profile={profile} />;
+  if (!profile.can_work) return <ApplicationStatus profile={profile} />;
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
@@ -24,7 +24,8 @@ export default function TabsLayout() {
           items={[
             { name: 'index', label: 'Pedidos', icon: 'moto', badge: desk?.available.length },
             { name: 'route', label: 'Rota', icon: 'map', badge: desk?.mine.length },
-            { name: 'earnings', label: 'Ganhos', icon: 'bars' },
+            // Quem só entrega para a própria loja combina o pagamento com ela.
+            ...(profile.status === 'approved' ? [{ name: 'earnings', label: 'Ganhos', icon: 'bars' as const }] : []),
             { name: 'profile', label: 'Perfil', icon: 'user' },
           ]}
         />

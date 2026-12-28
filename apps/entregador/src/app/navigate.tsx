@@ -1,4 +1,4 @@
-import { brand, Button, distance, Empty, GuideMap, Icon, IconButton, Notice, readJson, Screen, SpokenCode, Text, useTheme, writeJson } from '@hunger/shared';
+import { api, brand, Button, distance, Empty, GuideMap, Icon, IconButton, Notice, readJson, Screen, SpokenCode, Text, useAction, useTheme, writeJson } from '@hunger/shared';
 import { setAudioModeAsync } from 'expo-audio';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -27,6 +27,7 @@ export default function NavigateScreen() {
   const insets = useSafeAreaInsets();
   const asked = useLocalSearchParams<{ ride?: string }>().ride;
   const { desk, reload } = useDesk();
+  const { busy, error, run } = useAction();
   const { profile } = useCourier();
   const { state, me } = useSharing();
   const rides = desk?.mine ?? [];
@@ -112,6 +113,11 @@ export default function NavigateScreen() {
           {place.phone ? <IconButton name="phone" label={`Ligar para ${place.name}`} background={theme.muted} color={theme.text} onPress={() => Linking.openURL(`tel:${place.phone}`)} /> : null}
         </View>
         {codes.map((r) => <SpokenCode key={r.id} title={`Código de retirada do #${r.number}`} code={r.pickup_code ?? ''} hint="Fale este código na loja." />)}
+        {pickup ? rides.filter((r) => r.team && stop.rides.includes(r.id)).map((r) => <Button key={r.id} label={`Saí para entregar o #${r.number}`} busy={busy} onPress={() => run(async () => {
+          await api(`/courier/rides/${r.id}/advance`, {});
+          await reload();
+        })} />) : null}
+        <Notice kind="error" text={error} />
         {pickup ? null : <Button label="Entregar" onPress={() => setDelivering(ride.id)} />}
         {(failed || !stop.point) && !here ? (
           <>

@@ -4,6 +4,7 @@ import { Accuracy, getCurrentPositionAsync, getForegroundPermissionsAsync, reque
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, Linking, View } from 'react-native';
 
+import { roams, useCourier } from './courier';
 import { useDesk } from './desk';
 
 /** Em entrega o cliente está olhando; disponível, a posição só serve para escolher quem está perto da loja. */
@@ -22,7 +23,9 @@ export function SharingProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>('unknown');
   const [sent, setSent] = useState(false);
   const [me, setMe] = useState<Point | null>(null);
-  const online = !!desk?.online;
+  const { profile } = useCourier();
+  // Só da equipe de uma loja: disponível, a posição não serve para nada e não é enviada.
+  const online = !!desk?.online && roams(profile);
   const needed = online || !!desk?.mine.length;
   const riding = !!desk?.mine.length;
   const delivering = !!desk?.mine.some((r) => r.status === 'delivering');
@@ -116,9 +119,10 @@ export function useSharing(): Value {
 export function SharingCard({ delivering }: { delivering: boolean }) {
   const theme = useTheme();
   const { state, sharing, ask } = useSharing();
+  const open = roams(useCourier().profile);
   if (state === 'unknown') return null;
   if (state === 'on') {
-    if (!delivering) return <Text size={12.5} soft>Enquanto você está disponível, a sua posição serve só para chamar primeiro quem está mais perto da loja. Ela é apagada quando você fica indisponível.</Text>;
+    if (!delivering) return !open ? null : <Text size={12.5} soft>Enquanto você está disponível, a sua posição serve só para chamar primeiro quem está mais perto da loja. Ela é apagada quando você fica indisponível.</Text>;
     return (
       <View accessible style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
         <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: sharing ? theme.success : '#8B8D96' }} />
@@ -128,7 +132,7 @@ export function SharingCard({ delivering }: { delivering: boolean }) {
   }
   return (
     <View style={{ gap: 10 }}>
-      <Notice text="Ligue a localização: disponível, você é chamado primeiro para as lojas mais perto. Depois da retirada, o cliente acompanha a sua posição até a entrega. Indisponível e sem entrega, ela não é enviada." />
+      <Notice text={`Ligue a localização para ver o caminho.${open ? ' Disponível, você é chamado primeiro para as lojas mais perto.' : ''} Depois da retirada, o cliente acompanha a sua posição até a entrega. Fora disso, ela não é enviada.`} />
       <Button label={state === 'denied' ? 'Abrir os ajustes do celular' : 'Ligar localização'} icon="target" kind="quiet" onPress={ask} />
     </View>
   );
