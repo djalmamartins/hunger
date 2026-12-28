@@ -20,12 +20,14 @@ export default function TeamScreen() {
   const { busy, error, run } = useAction();
   const [code, setCode] = useState('');
   const [joined, setJoined] = useState<string | null>(null);
+  const [left, setLeft] = useState<string | null>(null);
   if (!account || !profile) return <Redirect href="/" />;
 
   const join = () => run(async () => {
     const result = await api<{ store: string; profile: Profile }>('/courier/teams', { code });
     setProfile(result.profile);
     setJoined(result.store);
+    setLeft(null);
     setCode('');
   });
   const leave = async (team: Team) => {
@@ -33,12 +35,14 @@ export default function TeamScreen() {
     run(async () => {
       setProfile(await api<Profile>(`/courier/teams/${team.id}/leave`, {}));
       setJoined(null);
+      setLeft(team.name);
     });
   };
   return (
     <Screen header={<Header title="Equipe da loja" />} footer={<><Notice kind="error" text={error} />{joined ? <Button label="Ver pedidos" icon="moto" onPress={() => router.dismissTo('/')} /> : <Button label="Entrar na equipe" busy={busy} disabled={code.length !== 9} onPress={join} />}</>}>
       {joined ? <Notice text={`Pronto! Você está na equipe de ${joined}. Fique disponível para receber os pedidos dela.`} /> : (
         <>
+          <Notice text={left ? `Você saiu da equipe de ${left}.` : null} />
           <Title>Você entrega para uma loja?</Title>
           <Text soft>Peça o código para a loja. Com ele, os pedidos dela chegam aqui, com o caminho e a confirmação da entrega. É grátis.</Text>
           <Field label="Código da loja" placeholder="ABCD-EFGH" value={code} onChangeText={(v) => setCode(codeMask(v))} autoCapitalize="characters" autoCorrect={false} autoComplete="off" maxLength={9} />
