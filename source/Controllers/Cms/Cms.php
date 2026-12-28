@@ -132,7 +132,7 @@ final class Cms extends Desk
     {
         if ($this->open()) {
             $b = new Business();
-            $this->render('business', ['title' => 'Negócio', 'current' => 'negocio', 'cost' => $b->fixedCost(), 'funnel' => $b->funnel(), 'quiet' => $b->quiet(), 'adoption' => $b->adoption()] + $b->report());
+            $this->render('business', ['title' => 'Negócio', 'current' => 'negocio', 'cost' => $b->fixedCost(), 'failed' => $b->failedDeliveries(), 'funnel' => $b->funnel(), 'quiet' => $b->quiet(), 'adoption' => $b->adoption()] + $b->report());
         }
     }
 

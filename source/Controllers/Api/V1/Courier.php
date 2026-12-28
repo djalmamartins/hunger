@@ -9,6 +9,7 @@ use Source\Core\Connect;
 use Source\Delivery\CourierDesk;
 use Source\Delivery\CourierSignup;
 use Source\Delivery\Directions;
+use Source\Delivery\Issues;
 use Source\Delivery\Membership;
 use Source\Delivery\Tracking;
 use Source\Models\User;
@@ -48,7 +49,28 @@ final class Courier extends Endpoint
             // Nome, telefone e endereço só entre o aceite e a entrega (LGPD): CourierDesk já devolve sem eles fora disso.
             'customer' => ['name' => $o->customer_name, 'phone' => $o->customer_phone, 'address' => $known ? implode(', ', array_filter([$o->street, $o->address_number, $o->complement])) : null, 'district' => $o->district, 'point' => Tracking::point($o->lat, $o->lng)],
             'charge' => $known ? ['total' => cents($o->total), 'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'payment_method' => $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null] : null,
-            'notes' => $known ? $o->notes : null, 'pickup_code' => $o->pickup_code ?? null, 'completed_at' => self::at($o->completed_at)];
+            'notes' => $known ? $o->notes : null, 'pickup_code' => $o->pickup_code ?? null, 'completed_at' => self::at($o->completed_at ?? $o->cancelled_at),
+            'at_door' => (bool)$o->at_door, 'arrived_at' => self::at($o->arrived_at), 'customer_coming_at' => self::at($o->coming_at), 'issue_reasons' => $o->issue_reasons ?? [], 'issue' => isset($o->issue) ? self::issue($o->issue) : null,
+            'result' => self::result($o), 'rate' => isset($o->rate_reasons) ? ['reasons' => $o->rate_reasons] : null];
+    }
+
+    /** Dentro da corrida: em andamento leva o problema aberto; encerrada sem entregar, o resultado. */
+    private static function issue(object $i): array
+    {
+        $r = Issues::REASONS[$i->reason];
+        return ['reason' => $i->reason, 'label' => $r['label'], 'hint' => $r['hint'], 'message' => $r['message'], 'opened_at' => self::at($i->opened_at), 'wait_until' => self::at($i->wait_until),
+            'calls' => (int)$i->calls, 'calls_needed' => $r['calls'], 'customer_coming_at' => self::at($i->coming_at), 'can_close' => Issues::canClose($i), 'waits_team' => !$r['wait']];
+    }
+
+    private static function result(object $o): ?array
+    {
+        $i = $o->failure ?? null;
+        if ($i === null) {
+            return null;
+        }
+        $team = $o->courier_pool === 'store';
+        return ['label' => Issues::REASONS[$i->reason]['label'], 'earning' => $team ? null : cents($i->earning), 'goods' => $i->goods, 'return_fee' => $team || $i->goods === 'discard' ? null : cents($i->return_fee),
+            'decide_until' => $i->goods === 'pending' ? self::at(date('Y-m-d H:i:s', strtotime($i->closed_at) + 60 * Issues::DECIDE_MINUTES)) : null];
     }
 
     public function show(array $data): void
@@ -151,7 +173,8 @@ final class Courier extends Endpoint
     {
         $this->run(function (): array {
             $desk = $this->desk();
-            return ['online' => (bool)$desk->courier->is_online, 'available' => array_map([self::class, 'ride'], $desk->available()), 'mine' => array_map([self::class, 'ride'], $desk->mine()), 'earnings' => $desk->earnings()];
+            return ['online' => (bool)$desk->courier->is_online, 'available' => array_map([self::class, 'ride'], $desk->available()), 'mine' => array_map([self::class, 'ride'], $desk->mine()),
+                'closed' => array_map([self::class, 'ride'], $desk->closed()), 'support_phone' => Issues::supportPhone(Connect::getInstance()), 'earnings' => $desk->earnings()];
         });
     }
 
@@ -174,6 +197,16 @@ final class Courier extends Endpoint
                     return ['status' => 'refused'];
                 case 'advance':
                     return ['status' => $desk->advance($id, self::str($in, 'code'), self::str($in, 'payment_method') ?: null)];
+                case 'arrive':
+                case 'issue':
+                case 'call':
+                case 'resolve':
+                case 'close':
+                case 'dismiss':
+                case 'rate':
+                    $desk->act($id, (string)$data['action'], self::str($in, 'reason'), (int)($in['rating'] ?? 0));
+                    $ride = $data['action'] === 'dismiss' ? null : $desk->ride($id);
+                    return ['status' => $ride->status ?? 'dismissed', 'ride' => $ride ? self::ride($ride) : null];
                 default:
                     throw self::notFound('Ação desconhecida.');
             }

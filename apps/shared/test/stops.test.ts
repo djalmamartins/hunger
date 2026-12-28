@@ -22,3 +22,8 @@ test('parada sem ponto fica para o fim e nada se perde sem GPS', () => {
   assert.deepEqual(plan([ride('a', 'delivering'), ride('b', 'delivering')], at(0), { 'dropoff b': at(9) }), ['dropoff b', 'dropoff a']);
   assert.equal(plan([ride('a', 'ready'), ride('b', 'delivering')], null, {}).length, 3);
 });
+
+test('pedido que volta para a loja é parada, e o que espera decisão não', () => {
+  const closed = (id: string, goods: string): StopRide => ({ ...ride(id, 'cancelled'), result: { goods } });
+  assert.deepEqual(plan([ride('a', 'delivering'), closed('b', 'return'), closed('c', 'pending')], at(0), { 'dropoff a': at(2), 'return b': at(1) }), ['return b', 'dropoff a']);
+});

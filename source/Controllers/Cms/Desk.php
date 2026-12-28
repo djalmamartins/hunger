@@ -44,7 +44,7 @@ abstract class Desk extends Base
         $access = $_SESSION['accessLink'] ?? null;
         unset($_SESSION['accessLink']);
         return ['access' => $access, 'badges' => self::db()->query("SELECT (SELECT COUNT(*) FROM couriers WHERE status = 'pending') AS entregadores, (SELECT COUNT(*) FROM leads WHERE status = 'new') AS contatos,
-            (SELECT COUNT(*) FROM stores WHERE status = 'draft') AS lojas")->fetch(PDO::FETCH_ASSOC)];
+            (SELECT COUNT(*) FROM stores WHERE status = 'draft') AS lojas, (SELECT COUNT(*) FROM delivery_issues WHERE status = 'open' OR (status = 'failed' AND reviewed_at IS NULL)) AS problemas")->fetch(PDO::FETCH_ASSOC)];
     }
 
     protected static function db(): PDO

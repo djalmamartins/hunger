@@ -97,17 +97,65 @@ final class CourierDesk
     /** @return list<object> */
     public function mine(bool $done = false): array
     {
-        $stmt = $this->db->prepare(self::SELECT . ' WHERE o.courier_id = :c AND o.status IN (' . ($done ? "'completed'" : "'ready','delivering'") . ') ORDER BY o.created_at DESC LIMIT 50');
+        $where = $done ? "(o.status = 'completed' OR (o.status = 'cancelled' AND o.delivering_at IS NOT NULL)) ORDER BY COALESCE(o.completed_at, o.cancelled_at)" : "o.status IN ('ready','delivering') ORDER BY o.created_at";
+        $stmt = $this->db->prepare(self::SELECT . " WHERE o.courier_id = :c AND {$where} DESC LIMIT 50");
         $stmt->execute(['c' => $this->courier->id]);
         $rows = Orders::attachItems($this->db, $stmt->fetchAll());
+        $issues = new Issues($this->db);
         if ($done) {
+            $failed = $issues->failed($rows);
+            $pending = (new CustomerRatings($this->db))->pending($rows);
+            foreach ($rows as $o) {
+                $o->failure = $failed[(int)$o->id] ?? null;
+                $o->rate_reasons = $pending[(int)$o->id] ?? null;
+            }
             return array_map([$this, 'hideCustomer'], $rows);
         }
+        $open = $issues->open($rows);
         $handoff = new Handoff($this->db);
         foreach ($rows as $o) {
             $o->pickup_code = $handoff->pickupCode($o);
+            $o->issue = $open[(int)$o->id] ?? null;
+            $o->issue_reasons = $o->issue === null ? Issues::reasons($o) : [];
         }
         return $rows;
+    }
+
+    /** Entregas não concluídas que ainda pedem algo dele: esperar a loja decidir, levar o pedido de volta ou só tomar ciência. @return list<object> */
+    public function closed(): array
+    {
+        return array_values(array_filter($this->mine(true), static fn(object $o): bool => $o->failure !== null
+            && (in_array($o->failure->goods, ['pending', 'return'], true) || ($o->failure->goods === 'discard' && $o->failure->dismissed_at === null))));
+    }
+
+    /** Uma corrida dele, em andamento ou encerrada. */
+    public function ride(string $uuid): ?object
+    {
+        foreach ([false, true] as $done) {
+            foreach ($this->mine($done) as $o) {
+                if ($o->uuid === $uuid) {
+                    return $o;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Chegada, problema na entrega e nota do cliente. */
+    public function act(string $uuid, string $action, string $reason = '', int $rating = 0): void
+    {
+        $order = $this->ride($uuid) ?? throw new OrderError('Esta entrega não está com você.');
+        $issues = new Issues($this->db);
+        $me = (int)$this->courier->user_id;
+        match ($action) {
+            'arrive' => $issues->arrive($order),
+            'issue' => $issues->report($order, $reason, $me),
+            'call' => $issues->call($order),
+            'resolve' => $issues->resolve($order, $me),
+            'close' => $issues->close($order, $me),
+            'dismiss' => $issues->dismiss($order),
+            'rate' => (new CustomerRatings($this->db))->rate($order, (int)$this->courier->id, $rating, $reason),
+        };
     }
 
     public function setOnline(bool $online): void
@@ -176,10 +224,15 @@ final class CourierDesk
             WHERE courier_id = :c AND status = 'completed' AND completed_at >= CURDATE() - INTERVAL 6 DAY GROUP BY DATE(completed_at)");
         $stmt->execute(['c' => $this->courier->id]);
         $rows = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), null, 'd');
+        // Entrega não concluída não conta como entrega, mas o ganho dela e o da volta entram no dia em que foi encerrada.
+        $stmt = $this->db->prepare("SELECT DATE(closed_at) AS d, SUM(earning + IF(goods = 'returned', return_fee, 0)) AS v FROM delivery_issues
+            WHERE courier_id = :c AND status = 'failed' AND closed_at >= CURDATE() - INTERVAL 6 DAY GROUP BY DATE(closed_at)");
+        $stmt->execute(['c' => $this->courier->id]);
+        $failed = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
         $week = [];
         for ($i = 6; $i >= 0; $i--) {
             $day = date('Y-m-d', strtotime("-{$i} days"));
-            $week[] = ['day' => $day, 'cents' => cents($rows[$day]['v'] ?? 0), 'n' => (int)($rows[$day]['n'] ?? 0)];
+            $week[] = ['day' => $day, 'cents' => cents($rows[$day]['v'] ?? 0) + cents($failed[$day] ?? 0), 'n' => (int)($rows[$day]['n'] ?? 0)];
         }
         $total = $this->db->prepare("SELECT COUNT(*) FROM orders WHERE courier_id = :c AND status = 'completed'");
         $total->execute(['c' => $this->courier->id]);

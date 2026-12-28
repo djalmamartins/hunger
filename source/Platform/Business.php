@@ -93,6 +93,13 @@ final class Business
         return $value === null ? null : (int)$value;
     }
 
+    /** Quanto as entregas não concluídas custam ao Hunger neste mês: ganho do entregador e pedido que ele cobre da loja. @return array{n:int,cents:int} */
+    public function failedDeliveries(): array
+    {
+        $r = $this->rows("SELECT COUNT(*) AS n, COALESCE(SUM(IF(paid_by = 'hunger', earning, 0) + store_cover), 0) AS v FROM delivery_issues WHERE status = 'failed' AND closed_at >= DATE_FORMAT(NOW(), '%Y-%m-01')")[0];
+        return ['n' => (int)$r->n, 'cents' => cents($r->v)];
+    }
+
     /** Pedidos por mês para o ganho por pedido, somado às mensalidades, pagar o custo fixo. Nulo sem ganho por pedido para dividir. */
     public static function breakEven(int $cost, int $monthly, int $commission, int $orders): ?int
     {

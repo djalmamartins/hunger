@@ -60,6 +60,7 @@ $route->get('/orders', 'Customer:orders');
 $route->post('/orders', 'Customer:place');
 $route->get('/orders/{id}', 'Customer:show');
 $route->post('/orders/{id}/cancel', 'Customer:cancel');
+$route->post('/orders/{id}/coming', 'Customer:coming');
 $route->post('/orders/{id}/review', 'Customer:review');
 $route->get('/addresses', 'Customer:addresses');
 $route->post('/addresses', 'Customer:addAddress');
@@ -107,6 +108,7 @@ switch (Surface::current()) {
         $route->post('/pedidos/{id}/mover', 'Painel:moveOrder');
         $route->post('/pedidos/{id}/entregador', 'Painel:callCourier');
         $route->post('/pedidos/{id}/codigo', 'Painel:handoff');
+        $route->post('/pedidos/{id}/problema', 'Painel:deliveryIssue');
         $route->get('/cardapio', 'Painel:menu');
         $route->post('/cardapio', 'Painel:menuAct');
         $route->get('/cardapio/produto', 'Painel:productForm');
@@ -157,6 +159,8 @@ switch (Surface::current()) {
         $route->get('/pedidos', 'OrdersDesk:index');
         $route->get('/pedidos/{id}', 'OrdersDesk:show');
         $route->post('/pedidos/{id}', 'OrdersDesk:update');
+        $route->get('/problemas', 'IssuesDesk:index');
+        $route->post('/problemas', 'IssuesDesk:savePhone');
         $route->get('/lojas', 'StoresDesk:index');
         $route->get('/lojas/nova', 'StoresDesk:create');
         $route->post('/lojas/nova', 'StoresDesk:store');
@@ -224,6 +228,7 @@ switch (Surface::current()) {
         $route->get('/pedido/{id}', 'Site:order');
         $route->get('/pedido/{id}/situacao', 'Site:orderStatus');
         $route->post('/pedido/{id}/avaliar', 'Site:review');
+        $route->post('/pedido/{id}/descendo', 'Site:coming');
         $route->get('/favoritos', 'Site:favoritesPage');
         $route->post('/favoritos', 'Site:toggleFavorite');
         $route->get('/perfil', 'Site:profile');

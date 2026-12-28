@@ -42,6 +42,19 @@ Não há lista à parte: a cidade abre quando a primeira loja dela vai ao ar com
 - Na entrega, cinco erros do entregador bloqueiam o código do cliente. A loja nunca vê esse código. A loja ou a equipe Hunger libera sem código, sempre com motivo; nome, hora e motivo ficam no histórico do pedido.
 - Os códigos ficam em `order_codes`, fora do pedido, e são apagados quando ele termina. Trocar o entregador cria outro código de retirada.
 
+### Problema na entrega
+
+Código em `source/Delivery/Issues.php` e `CustomerRatings.php`; tabelas `delivery_issues`, `customer_ratings` e `customer_talks`.
+
+- **Portaria ou portão:** é a regra. Quem marca "Preciso receber na porta" é atendido sem custo, e o entregador vê isso antes de aceitar. O painel da loja não mostra, a não ser quando a própria loja entrega sem o aplicativo.
+- **Chegada e espera:** o entregador toca em "Cheguei". A mais de 300 m do endereço, o sistema recusa (quando há os dois pontos). Ao avisar um problema, a espera é de 10 minutos; em "não aparece", "quer que eu suba" e "endereço errado", também são 2 ligações.
+- **Encerrar:** o entregador encerra depois da espera; a loja, na hora se o erro for dela ou o cliente não pagar, e nos outros casos depois da espera; a equipe Hunger, quando precisar. "Não me sinto seguro" encerra na hora. "Pegou o pedido e não falou o código" só a loja ou a equipe resolve.
+- **O pedido** fica `cancelled` e aparece como "Não entregue". Não entra em vendas nem comissão.
+- **Dinheiro:** o entregador do Hunger recebe a taxa inteira. Falha do cliente ou risco: paga o Hunger. Falha da loja: paga a loja. Falha do entregador, que só a equipe marca depois de ouvi-lo: ele não recebe e o Hunger cobre os produtos da loja. Equipe da loja: sem valores aqui.
+- **Volta do pedido:** a loja decide em 10 minutos; sem resposta, o entregador é liberado. A volta custa metade da taxa, paga pela loja, e vale quando ela confirma que recebeu.
+- **Cliente:** depois de uma falha dele, o Hunger não aceita novo pedido da mesma conta ou telefone até a equipe liberar em CMS › Problemas. Vale para todo pedido enquanto só existir pagamento na entrega.
+- **Nota do cliente:** estrelas e motivo pronto, só para a equipe. Não bloqueia ninguém. Relatos de 3 entregadores em 90 dias põem o cliente em "Clientes para conversar".
+
 ## Equipe de entrega da loja
 
 A loja pode entregar com gente dela, e o entregador usa o aplicativo de graça, em qualquer plano (`Delivery\StoreTeam` no painel, `Delivery\Membership` no aplicativo).

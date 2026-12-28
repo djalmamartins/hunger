@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Source\Controllers\Entregador;
 
 use Source\Controllers\Base;
+use Source\Core\Connect;
 use Source\Delivery\CourierDesk;
+use Source\Delivery\Issues;
 use Source\Models\User;
 use Source\Orders\OrderError;
 use Source\Orders\Status;
@@ -49,8 +51,8 @@ final class Entregador extends Base
         $tab = in_array($_GET['aba'] ?? '', ['rota', 'concluidas'], true) ? $_GET['aba'] : 'novos';
         $new = $this->desk->available();
         $route = $this->desk->mine();
-        $this->show('home', 'Pedidos', 'pedidos', ['tab' => $tab, 'stamp' => self::fingerprint($new, $route), 'countNew' => count($new), 'countRoute' => count($route),
-            'orders' => match ($tab) { 'rota' => $route, 'concluidas' => $this->desk->mine(true), default => $new }]);
+        $this->show('home', 'Pedidos', 'pedidos', ['tab' => $tab, 'stamp' => self::fingerprint($new, $route, self::goods($this->desk)), 'countNew' => count($new), 'countRoute' => count($route),
+            'closed' => $tab === 'rota' ? $this->desk->closed() : [], 'support' => Issues::supportPhone(Connect::getInstance()), 'orders' => match ($tab) { 'rota' => $route, 'concluidas' => $this->desk->mine(true), default => $new }]);
     }
 
     public function stamp(array $data): void
@@ -59,12 +61,18 @@ final class Entregador extends Base
             json_response(['error' => 'login'], 401);
             return;
         }
-        json_response(['stamp' => self::fingerprint($desk->available(), $desk->mine())]);
+        json_response(['stamp' => self::fingerprint($desk->available(), $desk->mine(), self::goods($desk))]);
     }
 
-    private static function fingerprint(array $new, array $route): string
+    /** @return array<string,?string> o que falta em cada entrega não concluída */
+    private static function goods(CourierDesk $desk): array
     {
-        return md5(implode(',', array_map(static fn(object $o): string => $o->uuid . $o->status, [...$new, ...$route])));
+        return array_column(array_map(static fn(object $o): array => ['id' => $o->uuid, 'goods' => $o->failure->goods], $desk->closed()), 'goods', 'id');
+    }
+
+    private static function fingerprint(array $new, array $route, array $closed): string
+    {
+        return md5(implode(',', array_map(static fn(object $o): string => $o->uuid . $o->status . $o->coming_at . (isset($o->issue) ? json_encode([$o->issue->id, $o->issue->calls, Issues::canClose($o->issue)]) : ''), [...$new, ...$route])) . json_encode($closed));
     }
 
     public function map(array $data): void
@@ -113,6 +121,20 @@ final class Entregador extends Base
                     $this->desk->refuse($id);
                     redirect('/');
                     return;
+                case 'arrive':
+                case 'issue':
+                case 'call':
+                case 'resolve':
+                case 'close':
+                case 'dismiss':
+                    $this->desk->act($id, (string)$data['do'], (string)($data['reason'] ?? ''));
+                    redirect('/?aba=rota');
+                    return;
+                case 'rate':
+                    $this->desk->act($id, 'rate', (string)($data['reason'] ?? ''), (int)($data['rating'] ?? 0));
+                    $this->say('success', 'Obrigado. Só a equipe Hunger vê esta nota.');
+                    redirect('/?aba=concluidas');
+                    return;
                 default:
                     $to = $this->desk->advance($id, (string)($data['code'] ?? ''), (string)($data['payment_method'] ?? '') ?: null);
                     $left = $to === Status::DELIVERING;
@@ -121,7 +143,7 @@ final class Entregador extends Base
             }
         } catch (OrderError $e) {
             $this->say('warning', $e->getMessage());
-            redirect(($data['do'] ?? '') === 'advance' ? '/?aba=rota' : '/');
+            redirect(match ($data['do'] ?? '') { 'accept', 'refuse' => '/', 'rate' => '/?aba=concluidas', default => '/?aba=rota' });
         }
     }
 }

@@ -6,6 +6,7 @@ namespace Source\Orders;
 
 use PDO;
 use Source\Delivery\Dispatch;
+use Source\Delivery\Issues;
 use Source\Delivery\Tracking;
 use Source\Support\Audit;
 use Source\Tenancy\TenantRepository;
@@ -32,10 +33,41 @@ final class Orders extends TenantRepository
         $stmt->execute($bind);
         $orders = $this->withItems($stmt->fetchAll());
         $calls = (new Dispatch($this->db()))->states($orders);
+        $issues = (new Issues($this->db()))->open($orders);
         foreach ($orders as $o) {
             $o->call = $calls[(int)$o->id] ?? null;
+            $o->issue = $issues[(int)$o->id] ?? null;
         }
         return $orders;
+    }
+
+    /** Entregas não concluídas em que a loja ainda decide se o pedido volta, ou espera ele voltar. @return list<object> */
+    public function returning(): array
+    {
+        [$scope, $bind] = $this->storeScope('i');
+        $stmt = $this->db()->prepare("SELECT o.*, u.name AS courier_name FROM delivery_issues i JOIN orders o ON o.id = i.order_id LEFT JOIN couriers c ON c.id = i.courier_id LEFT JOIN users u ON u.id = c.user_id
+            WHERE {$scope} AND i.status = 'failed' AND i.goods IN ('pending','return') ORDER BY i.closed_at");
+        $stmt->execute($bind);
+        $orders = $stmt->fetchAll();
+        $failed = (new Issues($this->db()))->failed($orders);
+        foreach ($orders as $o) {
+            $o->failure = $failed[(int)$o->id] ?? null;
+        }
+        return array_values(array_filter($orders, static fn(object $o): bool => in_array($o->failure?->goods, ['pending', 'return'], true)));
+    }
+
+    /** O que a loja resolve num problema de entrega: encerrar, pedir o pedido de volta ou não, e confirmar que ele voltou. */
+    public function issue(string $uuid, string $do, int $userId): void
+    {
+        $order = $this->find($uuid) ?? throw new OrderError('Pedido não encontrado.');
+        $issues = new Issues($this->db());
+        match ($do) {
+            'close' => $issues->closeByStore($order, $userId),
+            'return', 'discard' => $issues->goods($order, $do === 'return'),
+            'received' => $issues->received($order),
+            default => throw new OrderError('Ação desconhecida.'),
+        };
+        Audit::record('update', 'delivery_issues', (int)$order->id, null, ['acao' => $do]);
     }
 
     /** @return list<object> */
@@ -70,6 +102,7 @@ final class Orders extends TenantRepository
         $events = $this->db()->prepare('SELECT e.*, u.name AS user_name FROM order_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.order_id = :o ORDER BY e.id');
         $events->execute(['o' => $order->id]);
         $order->events = $events->fetchAll();
+        $order->issue = (new Issues($this->db()))->open([$order])[(int)$order->id] ?? null;
         return $order;
     }
 
@@ -98,7 +131,11 @@ final class Orders extends TenantRepository
         $stmt = $this->db()->prepare("SELECT id, store_id, status, courier_id, courier_called_at, courier_pool FROM orders WHERE {$scope} AND status = 'ready' AND courier_id IS NULL AND courier_called_at IS NOT NULL ORDER BY id");
         $stmt->execute($bind);
         $calls = array_map(static fn(array $c): string => $c['state'] . $c['courier_id'], (new Dispatch($this->db()))->states($stmt->fetchAll()));
-        return md5($changed . json_encode($calls));
+        // Problema na entrega: muda quando algo acontece e também quando um prazo acaba.
+        $stmt = $this->db()->prepare("SELECT CONCAT(COUNT(*), '-', COALESCE(MAX(updated_at), ''), '-', COALESCE(SUM(status = 'open' AND wait_until <= NOW()), 0), '-',
+            COALESCE(SUM(goods = 'pending' AND closed_at >= NOW() - INTERVAL " . Issues::DECIDE_MINUTES . " MINUTE), 0)) FROM delivery_issues WHERE {$scope}");
+        $stmt->execute($bind);
+        return md5($changed . json_encode($calls) . $stmt->fetchColumn());
     }
 
     public function move(string $uuid, string $to, int $userId, ?string $reason = null): void
@@ -163,10 +200,12 @@ final class Orders extends TenantRepository
     /**
      * Troca de situação com trava: se outra pessoa mudou o pedido antes, nada é gravado.
      * Passagem que exige código só entra por Handoff, que manda em $proof como ela foi liberada.
+     * Pedido que já saiu para entrega só é cancelado por Issues, que manda em $proof o problema.
      */
     public static function transition(PDO $db, object $order, string $to, ?int $userId, ?string $reason = null, ?string $proof = null): void
     {
-        if (!Status::allows($order->status, $to, $order->type)) {
+        $failed = $proof !== null && $order->status === Status::DELIVERING && $to === Status::CANCELLED;
+        if (!$failed && !Status::allows($order->status, $to, $order->type)) {
             throw new OrderError('O pedido #' . $order->number . ' está como "' . (Status::LABELS[$order->status] ?? $order->status) . '" e não pode ir para "' . (Status::LABELS[$to] ?? $to) . '".');
         }
         if ($proof === null && ($kind = Handoff::required($order, $to)) !== null) {
@@ -196,6 +235,9 @@ final class Orders extends TenantRepository
         }
         if ($order->status === Status::DELIVERING && $order->courier_id !== null) {
             (new Tracking($db))->forget((int)$order->courier_id);
+            if ($to === Status::COMPLETED) {
+                (new Issues($db))->settle((int)$order->id, $userId);
+            }
         }
         if (Status::next($to, $order->type) === []) {
             $db->prepare('DELETE FROM order_codes WHERE order_id = :o')->execute(['o' => $order->id]);

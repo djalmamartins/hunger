@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { alertFor, compare, nearAlert } from '../../cliente/src/order-alerts-rules.ts';
+import { alertFor, arrivalAlert, arrivalKey, compare, nearAlert } from '../../cliente/src/order-alerts-rules.ts';
 import type { Status } from '../../cliente/src/types.ts';
 import { distanceText, regionFor } from '../src/geo.ts';
 
@@ -67,4 +67,23 @@ test('o mapa mostra todos os pontos e não aproxima demais quando estão juntos'
   const far = regionFor([{ lat: -20.6, lng: -43.8 }, { lat: -20.7, lng: -43.7 }]);
   assert.ok(far.latitudeDelta > 0.1 && far.longitudeDelta > 0.1);
   assert.equal(regionFor([{ lat: -20.66, lng: -43.786 }, { lat: -20.6601, lng: -43.786 }]).latitudeDelta, 0.006);
+});
+
+test('a chegada avisa uma vez, e de novo só quando há recado novo', () => {
+  const arrival = { arrived_at: '2026-12-28T19:30:00-03:00', wait_until: null, message: null, coming_at: null };
+  const here = { id: 'a', status: 'delivering' as Status, courier: 'Carlos Lima', at_door: false, arrival };
+  assert.equal(arrivalAlert(here)?.title, 'Carlos chegou. Pode descer?');
+  assert.equal(arrivalAlert({ ...here, at_door: true })?.title, 'Carlos chegou. Pode abrir a porta?');
+  assert.equal(arrivalAlert({ ...here, arrival: null }), null);
+  assert.equal(arrivalAlert({ ...here, arrival: { ...arrival, coming_at: arrival.arrived_at } }), null);
+  assert.equal(arrivalAlert({ ...here, status: 'completed' }), null);
+  const waiting = { ...here, arrival: { ...arrival, message: 'A entrega é na portaria.' } };
+  assert.notEqual(arrivalKey(here), arrivalKey(waiting));
+  assert.equal(arrivalAlert(waiting)?.text, 'A entrega é na portaria.');
+});
+
+test('entrega não concluída não fala em cancelamento', () => {
+  const alert = alertFor({ ...order('cancelled'), failed: true });
+  assert.equal(alert.title, 'Entrega não concluída');
+  assert.doesNotMatch(alert.text, /cancelad/);
 });
