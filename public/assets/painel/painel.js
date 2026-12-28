@@ -3,7 +3,7 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   $('#p')?.addEventListener('click', () => print());
   $$('[data-auto]').forEach(s => s.onchange = () => s.form.submit());
-  $$('[data-copy]').forEach(b => b.onclick = async () => { await navigator.clipboard?.writeText(b.dataset.copy); b.setAttribute('aria-label', 'Copiado'); b.style.color = '#07884a'; });
+  $$('[data-copy]').forEach(b => b.onclick = async () => { await navigator.clipboard?.writeText(b.dataset.copy); b.setAttribute('aria-label', 'Copiado'); if (b.textContent.trim()) b.textContent = 'Copiado'; b.style.color = '#07884a'; });
   $$('details.state,details.me').forEach(d => document.addEventListener('click', e => { if (!d.contains(e.target)) d.open = false; }));
 
   /* confirmação simples: o primeiro toque pergunta, o segundo faz */

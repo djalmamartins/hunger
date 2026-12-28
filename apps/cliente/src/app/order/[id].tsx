@@ -6,6 +6,7 @@ import { Linking, Pressable, View } from 'react-native';
 import { useOrderAlerts } from '@/order-alerts';
 import { arrivedTitle, courierName } from '@/order-alerts-rules';
 import { isOpen, Rating, stepsOf, Totals } from '@/parts';
+import { PixCard, pixPending } from '@/pix';
 import { Tracker } from '@/tracker';
 import type { Arrival, Order } from '@/types';
 
@@ -32,7 +33,7 @@ function headline(order: Order): string {
   if (order.status === 'delivering') return 'Seu pedido está a caminho!';
   if (order.status === 'ready') return order.type === 'delivery' ? 'Pronto, aguardando entregador' : 'Pronto para retirar!';
   if (order.status === 'preparing') return 'Seu pedido está em preparo';
-  return order.status === 'confirmed' ? 'A loja confirmou o pedido' : 'Aguardando a loja confirmar';
+  return order.status === 'confirmed' ? 'A loja confirmou o pedido' : pixPending(order) ?? 'Aguardando a loja confirmar';
 }
 
 function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onChange: (o: Order) => void }) {
@@ -45,10 +46,11 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
   const steps = stepsOf(order);
   const at = steps.findIndex(([s]) => s === order.status);
   const arrival = order.status === 'delivering' ? order.arrival : null;
+  const unpaid = pixPending(order) !== null;
   const late = isOpen(order) && Date.parse(order.eta[1]) < Date.now();
 
   const cancel = async () => {
-    if (!(await confirm({ title: 'Cancelar este pedido?', text: 'A loja ainda não confirmou, então dá para cancelar sem custo.', confirm: 'Cancelar pedido', cancel: 'Manter o pedido', danger: true }))) return;
+    if (!(await confirm({ title: 'Cancelar este pedido?', text: order.pix?.state === 'waiting' ? 'Se você já pagou o Pix, toque antes em Já paguei: assim a loja confere e devolve.' : order.pix ? 'A loja vai conferir se o seu Pix caiu e devolver o valor.' : 'A loja ainda não confirmou, então dá para cancelar sem custo.', confirm: 'Cancelar pedido', cancel: 'Manter o pedido', danger: true }))) return;
     setBusy(true);
     try {
       const cancelled = await api<Order>(`/orders/${order.id}/cancel`, {});
@@ -67,16 +69,18 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
     <>
       <View style={{ alignItems: 'center', gap: 6, paddingVertical: 8 }}>
         <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: order.status === 'cancelled' ? theme.muted : brand.yellow, alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
-          <Icon name={order.status === 'cancelled' ? 'close' : order.status === 'delivering' ? 'moto' : order.status === 'preparing' ? 'cutlery' : isOpen(order) && !fresh ? 'clock' : 'check'} size={40} color={brand.graphite} />
+          <Icon name={order.status === 'cancelled' ? 'close' : order.status === 'delivering' ? 'moto' : order.status === 'preparing' ? 'cutlery' : order.pix?.state === 'waiting' ? 'coin' : isOpen(order) && (!fresh || unpaid) ? 'clock' : 'check'} size={40} color={brand.graphite} />
         </View>
-        {fresh && order.status === 'new' ? <Text size={13} weight="semibold">Pedido realizado com sucesso</Text> : null}
+        {fresh && order.status === 'new' && !unpaid ? <Text size={13} weight="semibold">Pedido realizado com sucesso</Text> : null}
         <Text size={20} weight="bold" center accessibilityRole="header" accessibilityLiveRegion="polite">{arrival ? arrivedTitle(order) : headline(order)}</Text>
-        {arrival ? <Text soft center>Está com o seu pedido da {order.store.name}.</Text> : isOpen(order) ? (
+        {arrival ? <Text soft center>Está com o seu pedido da {order.store.name}.</Text> : isOpen(order) && !unpaid ? (
           <Text soft center>{late ? 'Está demorando mais que o previsto. Se precisar, ligue para a loja.' : `Previsão: ${clock(order.eta[0])} a ${clock(order.eta[1])}`}</Text>
         ) : null}
         {order.status === 'cancelled' && order.cancel_reason ? <Text soft center>{order.failed ? order.cancel_reason : `Motivo: ${order.cancel_reason}`}</Text> : null}
       </View>
       <Notice kind="error" text={error} />
+
+      {order.pix && (unpaid || !isOpen(order) && order.status !== 'completed') ? <PixCard order={order} pix={order.pix} onChange={onChange} /> : null}
 
       {order.delivery_code ? <SpokenCode title={order.type === 'delivery' ? 'Código de entrega' : 'Código de retirada'} code={order.delivery_code} hint={arrival ? 'Fale o código só com o pedido na sua frente. Ele confirma que o pedido chegou até você.' : order.type === 'delivery' ? 'Fale este código ao entregador quando ele chegar com o pedido, não antes.' : 'Fale este código na loja para retirar o pedido.'} /> : null}
 
@@ -123,7 +127,7 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
       </View>
       {order.notes ? <Text soft>Observação: {order.notes}</Text> : null}
       <Totals values={{ ...order, pickup: order.type !== 'delivery' }} />
-      <Text soft>Pagamento: {order.payment}{order.change_for ? `, troco para ${money(order.change_for)}` : ''}</Text>
+      <Text soft>Pagamento: {order.payment}{order.pix?.state === 'paid' ? ', já pago' : ''}{order.change_for ? `, troco para ${money(order.change_for)}` : ''}</Text>
       {order.address ? <Text soft>Entrega em {[order.address.street, order.address.number, order.address.complement].filter(Boolean).join(', ')} – {order.address.district}</Text> : null}
       <Text size={12.5} soft>Pedido feito: {dayAndTime(order.steps.new!)}</Text>
 

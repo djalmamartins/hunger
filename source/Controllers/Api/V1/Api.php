@@ -7,6 +7,7 @@ namespace Source\Controllers\Api\V1;
 use Source\Api\ApiError;
 use Source\Catalog\Cities;
 use Source\Catalog\Stores;
+use Source\Orders\PixPayments;
 use Source\Orders\Status;
 
 /** Vitrine da API, sem login. Valores em centavos. Conta, pedidos e entregas ficam em Account, Customer e Courier. */
@@ -56,6 +57,7 @@ final class Api extends Endpoint
             $s = $repo->bySlug((string)$data['slug']) ?? throw self::notFound('Loja não encontrada.');
             $id = (int)$s->id;
             $user = $this->optionalUser();
+            $payments = PixPayments::accepts($s) ? Status::PAYMENTS : Status::inPerson();
             return self::summary($s) + [
                 'favorite' => $user !== null && in_array($s->slug, array_column($repo->list(['favorites_of' => $user->id]), 'slug'), true),
                 'min_order' => cents($s->min_order), 'pickup' => (bool)$s->accepts_pickup, 'phone' => $s->phone, 'prep_minutes' => (int)$s->prep_minutes,
@@ -65,7 +67,7 @@ final class Api extends Endpoint
                 'hours' => array_map(static fn(object $h): array => ['weekday' => (int)$h->weekday, 'opens' => substr($h->opens, 0, 5), 'closes' => substr($h->closes, 0, 5)], $repo->hours($id)),
                 // Na avaliação aparece só o primeiro nome de quem comprou.
                 'latest_reviews' => array_map(static fn(object $r): array => ['name' => explode(' ', $r->customer_name)[0], 'rating' => (int)$r->rating, 'comment' => $r->comment, 'reply' => $r->reply, 'at' => self::at($r->created_at)], $repo->reviews($id)),
-                'payments' => array_map(static fn(string $k, string $v): array => ['key' => $k, 'label' => $v], array_keys(Status::PAYMENTS), Status::PAYMENTS),
+                'payments' => array_map(static fn(string $k, string $v): array => ['key' => $k, 'label' => $v], array_keys($payments), $payments),
             ];
         });
     }

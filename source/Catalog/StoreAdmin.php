@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Source\Catalog;
 
 use Source\Orders\Checkout;
+use Source\Orders\PixCode;
 use Source\Platform\Commission;
 use Source\Platform\Modules;
 use Source\Support\Audit;
@@ -354,6 +355,9 @@ final class StoreAdmin extends TenantRepository
         if (!$row['accepts_pickup'] && !(new Modules())->enabled('entrega', TenantContext::requireTenant())) {
             throw new ValidationError('Esta loja está sem o módulo Entrega. Mantenha a retirada ligada para continuar recebendo pedidos.');
         }
+        if (isset($d['pix_key'])) {
+            $row += self::pix($d);
+        }
         $row['price_level'] = max(1, min(4, (int)($d['price_level'] ?? 2)));
         if ($platform) {
             $row['kind'] = ($d['kind'] ?? '') === 'market' ? 'market' : 'restaurant';
@@ -366,7 +370,24 @@ final class StoreAdmin extends TenantRepository
         }
         $stmt = $this->db()->prepare('UPDATE stores SET ' . implode(', ', array_map(static fn(string $k): string => "{$k} = :{$k}", array_keys($row))) . ' WHERE id = :id AND tenant_id = :t');
         $stmt->execute($row + ['id' => TenantContext::requireStore(), 't' => TenantContext::requireTenant()]);
-        Audit::record('update', 'stores', TenantContext::storeId(), array_intersect_key((array)$before, $row), $row);
+        // A troca da chave Pix fica registrada, mas só com o final: ela pode ser o CPF de alguém.
+        $log = static fn(array $r): array => empty($r['pix_key']) ? $r : ['pix_key' => '…' . substr((string)$r['pix_key'], -4)] + $r;
+        Audit::record('update', 'stores', TenantContext::storeId(), $log(array_intersect_key((array)$before, $row)), $log($row));
+    }
+
+    /** Chave que recebe o Pix pago no aplicativo. Em branco, a loja deixa de oferecer. */
+    private static function pix(array $d): array
+    {
+        if (trim((string)$d['pix_key']) === '') {
+            return ['pix_key_type' => null, 'pix_key' => null, 'pix_name' => null];
+        }
+        $type = (string)($d['pix_key_type'] ?? '');
+        $key = PixCode::key($type, (string)$d['pix_key']) ?? throw new ValidationError('A chave Pix não confere com o tipo escolhido (' . (PixCode::TYPES[$type] ?? 'nenhum') . ').');
+        $name = PixCode::plain((string)($d['pix_name'] ?? ''), 25);
+        if ($name === '') {
+            throw new ValidationError('Informe o nome de quem recebe o Pix, como aparece no banco.');
+        }
+        return ['pix_key_type' => $type, 'pix_key' => $key, 'pix_name' => $name];
     }
 
     public function setPaused(bool $paused): void

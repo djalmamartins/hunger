@@ -2,7 +2,7 @@ import { firstName } from '../../shared/src/format.ts';
 import { distance, distanceText, type Point } from '../../shared/src/geo.ts';
 import type { Order, Status, Tracking } from './types';
 
-type Followed = Pick<Order, 'id' | 'number' | 'status' | 'type' | 'store' | 'cancel_reason' | 'failed'>;
+type Followed = Pick<Order, 'id' | 'number' | 'status' | 'type' | 'store' | 'cancel_reason' | 'failed' | 'pix'>;
 /** Última etapa que a pessoa já viu, por pedido. */
 export type Known = Record<string, Status>;
 export type Alert = { order: string; status: Status; kind: 'thumb' | 'step' | 'review' | 'cancelled' | 'arrived'; title: string; text: string };
@@ -13,7 +13,7 @@ export function alertFor(order: Followed): Alert {
   const delivery = order.type === 'delivery';
   const store = order.store.name;
   const messages: Record<Status, [Alert['kind'], string, string]> = {
-    new: ['thumb', 'Pedido enviado!', `Agora é com ${store}. Avisamos cada passo por aqui.`],
+    new: order.pix?.state === 'waiting' ? ['thumb', 'Falta só o Pix!', `Pague para ${store} começar o preparo.`] : ['thumb', 'Pedido enviado!', `Agora é com ${store}. Avisamos cada passo por aqui.`],
     confirmed: ['thumb', 'Pedido confirmado!', `${store} aceitou o seu pedido.`],
     preparing: ['step', 'Em preparo', `${store} está preparando o seu pedido.`],
     ready: delivery ? ['step', 'Pedido pronto', 'Aguardando o entregador buscar.'] : ['step', 'Pronto para retirar!', `Já pode buscar em ${store}.`],

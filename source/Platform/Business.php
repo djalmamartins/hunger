@@ -6,6 +6,7 @@ namespace Source\Platform;
 
 use PDO;
 use Source\Core\Connect;
+use Source\Orders\PixPayments;
 
 /**
  * Números do negócio Hunger, só com o que está no banco. Valores em centavos.
@@ -64,7 +65,7 @@ final class Business
         }
         $current = (string)array_key_last($out);
         foreach ($companies as $c) {
-            $c->sales = $c->orders = $c->commission = 0;
+            $c->sales = $c->orders = $c->commission = $c->pix = 0;
         }
         foreach ($this->rows("SELECT tenant_id, DATE_FORMAT(created_at, '%Y-%m') AS m, SUM(status = 'completed') AS n, SUM(status = 'cancelled') AS x, COALESCE(SUM(IF(status = 'completed', subtotal - discount, 0)), 0) AS v,
             COALESCE(SUM(IF(status = 'completed', " . Commission::BASE . ", 0)), 0) AS base
@@ -82,6 +83,12 @@ final class Business
             if ($r->m === $current) {
                 [$companies[(int)$r->tenant_id]->sales, $companies[(int)$r->tenant_id]->orders, $companies[(int)$r->tenant_id]->commission] = [$sales, (int)$r->n, $commission];
             }
+        }
+        // Pix pelo aplicativo cai inteiro na chave da loja: ela fica devendo a comissão e a taxa do entregador do Hunger.
+        foreach ($this->rows("SELECT o.tenant_id, SUM(" . Commission::BASE . ") AS base, SUM(" . Commission::COURIER . ") AS couriers FROM orders o
+            WHERE o.status = 'completed' AND o.payment_method = '" . PixPayments::METHOD . "' AND o.created_at >= :from GROUP BY o.tenant_id", ['from' => $current . '-01']) as $r) {
+            $company = $companies[(int)$r->tenant_id];
+            $company->pix = Commission::of(cents($r->base), cents($company->percent)) + cents($r->couriers);
         }
         return ['months' => $out, 'companies' => $companies];
     }

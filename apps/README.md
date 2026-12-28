@@ -61,6 +61,10 @@ O hambúrguer leva uma mordida e vira o "u" da logo (`shared/src/opening.tsx`). 
 
 O entregador fala o código de retirada na loja, que libera o pedido no painel. Na entrega, o cliente fala o código dele, e o entregador digita e marca como recebeu o pagamento. Os códigos são texto (podem começar com zero) e só o servidor confere. Cada um vê somente o próprio.
 
+## Pix pelo aplicativo
+
+A loja com chave Pix cadastrada aparece com "Pagar agora" no fechamento. O pedido abre com o código copia e cola (`cliente/src/pix.tsx`), e "Já paguei" só chama a loja para conferir: quem confirma é ela, no painel. O entregador vê "Já pago por Pix" e não informa recebimento. Regras em `docs/CMS.md`.
+
 ## Quem recebe a corrida e ordem das paradas
 
 - A corrida é oferecida por 40 segundos ao entregador disponível mais perto da loja, em linha reta, e depois ao próximo (`source/Delivery/Dispatch.php`). Sem resposta de ninguém, ou sem o ponto da loja marcado, ela aparece para todos os disponíveis da cidade.
@@ -81,5 +85,5 @@ Com o entregador disponível, a corrida que chega toca um sino e a voz "Hunger",
 2. Domínio do Hunger no ar, com HTTPS. O endereço entra na variável `EXPO_PUBLIC_API_URL` ao gerar a versão final.
 3. Avisos com o aplicativo fechado (pedido a caminho, corrida nova): dependem das contas acima. Hoje cada tela se atualiza sozinha enquanto o aplicativo está aberto.
 4. Posição do entregador com a tela apagada ou com o Google Maps aberto: só funciona no aplicativo próprio, não no Expo Go. No Android, o mapa do aplicativo próprio também pede uma chave do Google Maps (conferir limites e preço antes).
-5. Pagamento pelo aplicativo: depende do provedor de pagamento. Hoje é na entrega.
+5. Confirmação automática do Pix e cartão no aplicativo: dependem do provedor de pagamento.
 6. Textos finais dos termos de uso e da política de privacidade.

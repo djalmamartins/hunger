@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { isOpen } from '@/parts';
+import { pixPending } from '@/pix';
 import type { Order } from '@/types';
 
 export default function Orders() {
@@ -40,7 +41,7 @@ function OrderCard({ order }: { order: Order }) {
       <View style={{ flex: 1, gap: 2 }}>
         <Text size={15} weight="semibold" numberOfLines={1}>{order.store.name}</Text>
         <Text size={12.5} soft>#{order.number} · {dayAndTime(order.steps.new!)}</Text>
-        <Text size={13}><Text size={13} weight="semibold" color={order.status === 'cancelled' ? theme.danger : undefined}>{order.label}</Text> · {plural(order.items.reduce((n, i) => n + i.quantity, 0), 'item', 'itens')} · {money(order.total)}</Text>
+        <Text size={13}><Text size={13} weight="semibold" color={order.status === 'cancelled' ? theme.danger : undefined}>{pixPending(order) ?? order.label}</Text> · {plural(order.items.reduce((n, i) => n + i.quantity, 0), 'item', 'itens')} · {money(order.total)}</Text>
       </View>
       <Icon name="right" size={18} color={theme.textSoft} />
     </Pressable>

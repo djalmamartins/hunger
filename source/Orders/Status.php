@@ -24,9 +24,21 @@ final class Status
 
     public const TYPES = ['delivery' => 'Delivery', 'pickup' => 'Retirada', 'counter' => 'Balcão'];
 
-    public const PAYMENTS = ['pix' => 'Pix na entrega', 'card' => 'Cartão na entrega', 'cash' => 'Dinheiro'];
+    public const PAYMENTS = ['pix_online' => 'Pix pelo aplicativo', 'pix' => 'Pix na entrega', 'card' => 'Cartão na entrega', 'cash' => 'Dinheiro'];
 
-    public const RECEIVED = ['pix' => 'Pix', 'card' => 'Cartão', 'cash' => 'Dinheiro'];
+    public const RECEIVED = ['pix_online' => 'Pix pelo aplicativo', 'pix' => 'Pix', 'card' => 'Cartão', 'cash' => 'Dinheiro'];
+
+    /** Formas de pagar na entrega, na retirada ou no balcão. @param array<string,string> $labels @return array<string,string> */
+    public static function inPerson(array $labels = self::PAYMENTS): array
+    {
+        return array_diff_key($labels, [PixPayments::METHOD => true]);
+    }
+
+    /** Pago antes, pelo aplicativo: ninguém cobra de novo na entrega. */
+    public static function prepaid(object $order): bool
+    {
+        return $order->payment_method === PixPayments::METHOD;
+    }
 
     /** @return list<string> */
     public static function next(string $status, string $type): array

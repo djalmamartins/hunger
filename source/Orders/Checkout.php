@@ -169,8 +169,14 @@ final class Checkout
             throw new OrderError('Escolha a forma de pagamento.');
         }
 
-        if ($type !== 'counter' && (new Issues($this->db))->held($userId, $phone)) {
-            throw new OrderError('Seu último pedido não pôde ser entregue. Antes de um novo pedido com pagamento na entrega, a equipe Hunger precisa falar com você.', 'delivery_hold');
+        $online = $payment === PixPayments::METHOD;
+        // Só o aplicativo mostra o código para pagar.
+        if ($online && ($channel !== 'app' || $userId === null || $type === 'counter' || !PixPayments::accepts($store))) {
+            throw new OrderError('Esta loja não recebe Pix pelo aplicativo. Escolha outra forma de pagamento.');
+        }
+        if ($type !== 'counter' && !$online && (new Issues($this->db))->held($userId, $phone)) {
+            throw new OrderError('Seu último pedido não pôde ser entregue. Antes de um novo pedido com pagamento na entrega, a equipe Hunger precisa falar com você.'
+                . ($channel === 'app' && PixPayments::accepts($store) ? ' Para pedir agora, pague por Pix no aplicativo.' : ''), 'delivery_hold');
         }
 
         $this->db->beginTransaction();
@@ -179,6 +185,9 @@ final class Checkout
             $change = $payment === 'cash' && trim((string)($input['change_for'] ?? '')) !== '' ? parse_money($input['change_for']) : null;
             if ($change !== null && $change < $q['total']) {
                 throw new OrderError('O troco precisa ser para um valor maior que o total (' . money($q['total']) . ').');
+            }
+            if ($online && $q['total'] <= 0) {
+                throw new OrderError('Este pedido não tem valor a pagar. Escolha outra forma de pagamento.');
             }
             $this->db->prepare('UPDATE stores SET last_order_number = LAST_INSERT_ID(last_order_number + 1) WHERE id = :s')->execute(['s' => $store->id]);
             $number = (int)$this->db->lastInsertId();
@@ -206,6 +215,9 @@ final class Checkout
             foreach ($q['items'] as $l) {
                 $insert->execute(['t' => $store->tenant_id, 's' => $store->id, 'o' => $orderId, 'p' => $l['product_id'], 'n' => $l['name'], 'x' => $l['options_text'],
                     'i' => $l['image'], 'q' => $l['quantity'], 'u' => decimal($l['unit']), 'l' => decimal($l['total'])]);
+            }
+            if ($online) {
+                (new PixPayments($this->db))->open($orderId, $store, $number, $q['total']);
             }
             $this->db->prepare("INSERT INTO order_events (order_id, status, user_id) VALUES (:o, 'new', :u)")->execute(['o' => $orderId, 'u' => $userId]);
             $this->db->commit();

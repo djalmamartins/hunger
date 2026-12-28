@@ -96,7 +96,7 @@ export function RideCard({ ride, onMoved }: { ride: Ride; onMoved?: (status: str
       {ride.charge ? (
         <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: theme.muted, borderRadius: 12, padding: 12 }}>
           <Icon name="wallet" size={20} color={brand.yellow} />
-          <Text size={13.5} weight="medium" style={{ flex: 1 }}>Receber {money(ride.charge.total)} · {ride.charge.payment}{ride.charge.change_for ? ` · levar troco para ${money(ride.charge.change_for)}` : ''}</Text>
+          <Text size={13.5} weight="medium" style={{ flex: 1 }}>{ride.charge.paid ? 'Já pago por Pix. Não cobre nada do cliente.' : `Receber ${money(ride.charge.total)} · ${ride.charge.payment}${ride.charge.change_for ? ` · levar troco para ${money(ride.charge.change_for)}` : ''}`}</Text>
         </View>
       ) : null}
       {ride.notes ? <Text size={13.5} soft>Observação: {ride.notes}</Text> : null}

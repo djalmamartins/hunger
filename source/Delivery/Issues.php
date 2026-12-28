@@ -7,6 +7,7 @@ namespace Source\Delivery;
 use PDO;
 use Source\Orders\OrderError;
 use Source\Orders\Orders;
+use Source\Orders\PixPayments;
 use Source\Orders\Status;
 
 /**
@@ -55,7 +56,7 @@ final class Issues
     {
         $out = [];
         foreach ($order->status === Status::DELIVERING ? self::REASONS : [] as $key => $r) {
-            if ($key !== 'staff' && !($key === 'go_up' && (int)$order->at_door)) {
+            if ($key !== 'staff' && !($key === 'go_up' && (int)$order->at_door) && !($key === 'no_payment' && Status::prepaid($order))) {
                 $out[] = ['key' => $key, 'label' => $r['label'], 'danger' => $key === 'unsafe'];
             }
         }
@@ -118,6 +119,9 @@ final class Issues
         }
         if ($reason === 'go_up' && (int)$order->at_door) {
             throw new OrderError('Este cliente precisa receber na porta, e a corrida avisou antes do aceite. Se o prédio não deixar subir, fale com a equipe Hunger.');
+        }
+        if ($reason === 'no_payment' && Status::prepaid($order)) {
+            throw new OrderError('Este pedido já está pago. Não cobre nada do cliente.');
         }
         $this->locked($order, function (object $o) use ($reason, $r, $userId): void {
             if ($this->open([$o]) !== []) {
@@ -206,7 +210,7 @@ final class Issues
         $issue = $this->needIssue($o);
         Orders::transition($this->db, $o, Status::CANCELLED, $userId, self::REASONS[$issue->reason]['closed'], self::REASONS[$issue->reason]['label']);
         $this->db->prepare("UPDATE delivery_issues SET status = 'failed', closed_at = NOW(), closed_by = :u, goods = :g, customer_hold = :h WHERE id = :id")
-            ->execute(['u' => $userId, 'g' => $issue->reason === 'took_order' ? null : 'pending', 'h' => (int)($fault === 'customer'), 'id' => $issue->id]);
+            ->execute(['u' => $userId, 'g' => $issue->reason === 'took_order' ? null : 'pending', 'h' => (int)($fault === 'customer' && !Status::prepaid($o)), 'id' => $issue->id]);
         $this->applyFault((int)$issue->id, $o, $fault);
     }
 
@@ -218,6 +222,7 @@ final class Issues
         $this->db->prepare('UPDATE delivery_issues SET fault = :f, earning = :e, paid_by = :p, store_cover = :c WHERE id = :id')->execute(['id' => $issueId, 'f' => $fault,
             'e' => $earns ? $o->courier_fee : 0, 'p' => $earns ? ($fault === 'store' ? 'store' : 'hunger') : null,
             'c' => $hunger && $fault === 'courier' ? decimal(cents($o->subtotal) - cents($o->discount)) : 0]);
+        (new PixPayments($this->db))->followFault((int)$o->id, $fault);
     }
 
     /** A equipe confere o caso: confirma ou troca a culpa e libera o cliente. */
