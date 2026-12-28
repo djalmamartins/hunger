@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AccessibilityInfo, Animated, AppState, Pressable, StyleSheet, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alertFor, compare, nearAlert, type Alert, type Known } from './order-alerts-rules';
+import { alertFor, arrivalAlert, arrivalKey, compare, nearAlert, type Alert, type Known } from './order-alerts-rules';
 import { isOpen } from './parts';
 import { addressText } from './tracker';
 import type { Order } from './types';
@@ -13,13 +13,15 @@ import type { Order } from './types';
 const STORED = 'hunger.orders.seen';
 /** Pedidos em que já avisamos que o entregador está perto. */
 const NEAR = 'hunger.orders.near';
+/** Chegadas já avisadas. */
+const ARRIVED = 'hunger.orders.arrived';
 /** Com pedido em andamento, confere no mesmo ritmo da tela de acompanhamento; sem pedido, só de vez em quando. */
 const ACTIVE = 8000;
 const IDLE = 60_000;
 /** Espera a abertura terminar para o primeiro aviso não tocar por baixo dela. */
 const FIRST = 2500;
-const SHOWN: Record<Alert['kind'], number> = { thumb: 2600, step: 5000, review: 12_000, cancelled: 9000 };
-const BUZZ: Record<Alert['kind'], number[]> = { thumb: [0, 120], step: [0, 200], review: [0, 120, 120, 120], cancelled: [0, 500] };
+const SHOWN: Record<Alert['kind'], number> = { thumb: 2600, step: 5000, review: 12_000, cancelled: 9000, arrived: 12_000 };
+const BUZZ: Record<Alert['kind'], number[]> = { thumb: [0, 120], step: [0, 200], review: [0, 120, 120, 120], cancelled: [0, 500], arrived: [0, 400, 200, 400, 200, 400] };
 
 type Value = {
   /** Pedido lido por uma tela: avisa se ele andou. */
@@ -35,13 +37,15 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<Alert[]>([]);
   const known = useRef<Known | null>(null);
   const near = useRef<string[]>([]);
+  const arrived = useRef<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const signedIn = account !== null;
   /** Refaz a conferência agora, quando um pedido acaba de mudar por aqui. */
   const wake = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    Promise.all([readJson<Known>(STORED), readJson<string[]>(NEAR)]).then(([saved, warned]) => {
+    Promise.all([readJson<Known>(STORED), readJson<string[]>(NEAR), readJson<string[]>(ARRIVED)]).then(([saved, warned, came]) => {
+      arrived.current = [...arrived.current, ...(came ?? [])];
       near.current = [...near.current, ...(warned ?? [])];
       // Um pedido pode ter sido feito antes de a leitura terminar.
       known.current = { ...saved, ...known.current };
@@ -55,7 +59,7 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
   }, []);
 
   const checkNear = useCallback(async (order: Order) => {
-    if (!order.tracking?.courier || near.current.includes(order.id)) return;
+    if (order.arrival || !order.tracking?.courier || near.current.includes(order.id)) return;
     const text = addressText(order);
     const home = order.tracking.destination ?? (text ? await findPlace(text) : null);
     const alert = home && nearAlert(order, order.tracking, home);
@@ -66,6 +70,16 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
     setQueue((q) => [...q, alert]);
   }, []);
 
+  const checkArrival = useCallback((order: Order) => {
+    const alert = arrivalAlert(order);
+    const key = arrivalKey(order);
+    if (!alert || arrived.current.includes(key)) return;
+    arrived.current = [key, ...arrived.current].slice(0, 20);
+    writeJson(ARRIVED, arrived.current);
+    // "Está perto" ou "a caminho" ainda na fila já não valem.
+    setQueue((q) => [...q.filter((a, i) => i === 0 || a.order !== alert.order), alert]);
+  }, []);
+
   const receive = useCallback((orders: Order[], whole: boolean) => {
     if (!known.current) return;
     const { known: next, alerts } = compare(known.current, orders);
@@ -73,8 +87,9 @@ export function OrderAlerts({ children }: { children: ReactNode }) {
     save(whole ? Object.fromEntries(orders.map((o) => [o.id, next[o.id]])) : next);
     // Etapa nova do mesmo pedido substitui a que ainda esperava na fila; a que está na tela termina.
     if (alerts.length) setQueue((q) => [...q.filter((a, i) => i === 0 || !alerts.some((n) => n.order === a.order)), ...alerts]);
+    orders.forEach(checkArrival);
     orders.forEach(checkNear);
-  }, [save, checkNear]);
+  }, [save, checkArrival, checkNear]);
 
   const follow = useCallback((order: Order) => receive([order], false), [receive]);
   const record = useCallback((order: Order, announce = false) => {
@@ -153,7 +168,7 @@ function Sounds({ alert }: { alert?: Alert }) {
     if (!alert) return;
     Vibration.vibrate(BUZZ[alert.kind]);
     AccessibilityInfo.announceForAccessibility(`${alert.title} ${alert.text}`);
-    const player = { thumb, step, review, cancelled }[alert.kind];
+    const player = { thumb, step, review, cancelled, arrived: step }[alert.kind];
     // Som é um extra: se o aparelho não puder tocar, o aviso continua na tela.
     player.seekTo(0).then(() => player.play()).catch(() => {});
   }, [alert, thumb, step, review, cancelled]);

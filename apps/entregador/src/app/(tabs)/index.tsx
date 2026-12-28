@@ -1,4 +1,4 @@
-import { api, brand, Empty, errorText, Icon, Loaded, Logo, money, Notice, Photo, plural, Screen, Text, useLoad, useSession, useTheme, dayAndTime, type IconName } from '@hunger/shared';
+import { api, brand, Button, Empty, errorText, Icon, Loaded, Logo, money, Notice, Photo, plural, Screen, Text, useLoad, useSession, useTheme, dayAndTime, type IconName } from '@hunger/shared';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { roams, useCourier } from '@/courier';
 import { useDesk } from '@/desk';
 import { MoreRides } from '@/more-rides';
+import { ClosedCard, earned } from '@/issue';
 import { RideCard } from '@/ride-card';
 import { SharingCard } from '@/sharing';
 import type { Ride } from '@/types';
@@ -27,7 +28,8 @@ export default function Rides() {
     setRefreshing(false);
   };
   // Acabaram as entregas: a tela principal volta para as corridas novas.
-  const riding = !!desk?.mine.length;
+  const closed = desk?.closed ?? [];
+  const riding = !!desk?.mine.length || !!closed.length;
   useEffect(() => {
     if (!riding) setTab((t) => (t === 'route' ? 'new' : t));
   }, [riding]);
@@ -55,13 +57,13 @@ export default function Rides() {
         </View>
       </View>
       <Numbers values={[['bag', String(e.today), 'Entregas hoje'], ...(partner ? [['wallet', money(e.today_cents), 'Ganhos hoje'], ['bars', money(e.week.reduce((s, d) => s + d.cents, 0)), 'Em 7 dias']] as [IconName, string, string][] : [['bars', String(e.week.reduce((s, d) => s + d.n, 0)), 'Em 7 dias']] as [IconName, string, string][])]} />
-      <TabRow tab={tab} onChange={(t) => (setTab(t), setMessage(null), setAccepted(false))} counts={{ new: desk.available.length, route: desk.mine.length }} />
+      <TabRow tab={tab} onChange={(t) => (setTab(t), setMessage(null), setAccepted(false))} counts={{ new: desk.available.length, route: desk.mine.length + closed.length }} />
       {/* Some quando a loja libera o pedido: a partir daí o destino é o cliente. */}
       <Notice text={message ?? (!waiting.length ? null : waiting[0].team ? 'Pedido aceito. Retire na loja e toque em “Saí para entregar”.' : 'Corrida aceita. Vá até a loja e fale o código de retirada.')} />
       {tab === 'new' && desk.online && roams(profile) ? <SharingCard delivering={false} /> : null}
       {tab === 'new' ? (desk.available.length ? desk.available.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : desk.online ? <Empty icon="clock" title={partner ? 'Nenhuma corrida nova agora' : 'Nenhum pedido novo agora'} text="Deixe o aplicativo aberto: o sino toca quando a loja chamar." /> : <Empty icon="pause" title="Você está indisponível" text={`Fique disponível para receber ${partner ? 'corridas' : 'os pedidos da loja'}.`} />) : null}
       {tab === 'new' && !partner ? <MoreRides /> : null}
-      {tab === 'route' ? (desk.mine.length ? desk.mine.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />) : <Empty icon="moto" title="Nenhuma entrega em andamento" />) : null}
+      {tab === 'route' ? (riding ? [...closed.map((r) => <ClosedCard key={r.id} ride={r} />), ...desk.mine.map((r) => <RideCard key={r.id} ride={r} onMoved={moved} />)] : <Empty icon="moto" title="Nenhuma entrega em andamento" />) : null}
       {tab === 'done' ? <Done /> : null}
     </Screen>
   );
@@ -132,16 +134,20 @@ function Done() {
       {(list) =>
         list.length ? (
           list.map((r) => (
-            <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`Ver a entrega ${r.number}, ${r.store.name}`} onPress={() => router.push({ pathname: '/receipt', params: { ride: r.id } })} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: theme.surface, borderRadius: 16, padding: 12, opacity: pressed ? 0.6 : 1 })}>
-              <Photo url={r.store.logo} size={50} />
-              <View style={{ flex: 1 }}>
-                <Text weight="semibold" numberOfLines={1}>{r.store.name}</Text>
-                <Text size={12.5} soft>#{r.number}{r.completed_at ? ` · ${dayAndTime(r.completed_at)}` : ''}</Text>
-                <Text size={12.5} soft>{r.customer.name}</Text>
-              </View>
-              {r.earning === null ? <Text size={12.5} soft>Da sua loja</Text> : <Text size={15} weight="bold">{money(r.earning)}</Text>}
-              <Icon name="right" size={18} color={theme.textSoft} />
-            </Pressable>
+            <View key={r.id} style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 12, gap: 10 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Ver a entrega ${r.number}, ${r.store.name}`} onPress={() => router.push({ pathname: '/receipt', params: { ride: r.id } })} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', opacity: pressed ? 0.6 : 1 })}>
+                <Photo url={r.store.logo} size={50} />
+                <View style={{ flex: 1 }}>
+                  <Text weight="semibold" numberOfLines={1}>{r.store.name}</Text>
+                  <Text size={12.5} soft>#{r.number}{r.completed_at ? ` · ${dayAndTime(r.completed_at)}` : ''}</Text>
+                  <Text size={12.5} soft>{r.customer.name}</Text>
+                  {r.result ? <Text size={12.5} weight="medium">Não concluída: {r.result.label}</Text> : null}
+                </View>
+                {earned(r) === null ? <Text size={12.5} soft>Da sua loja</Text> : <Text size={15} weight="bold">{money(earned(r)!)}</Text>}
+                <Icon name="right" size={18} color={theme.textSoft} />
+              </Pressable>
+              {r.rate ? <Button label="Avaliar esta entrega" icon="star" kind="quiet" onPress={() => router.push({ pathname: '/rate', params: { ride: r.id } })} /> : null}
+            </View>
           ))
         ) : (
           <Empty icon="check" title="Nenhuma entrega concluída ainda" />

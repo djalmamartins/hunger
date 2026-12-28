@@ -16,12 +16,12 @@ export function useStops(rides: Ride[]): Stop[] {
       { key: key(r.id, 'dropoff'), known: r.customer.point, text: text(r, r.customer.address, r.customer.district) },
     ]),
   );
-  return planStops(rides, me, (id, kind) => points[key(id, kind)] ?? null);
+  return planStops(rides, me, (id, kind) => points[key(id, kind === 'return' ? 'pickup' : kind)] ?? null);
 }
 
 /** Todas as paradas no mapa, com a próxima em amarelo e a posição do entregador. */
 export function StopsMap({ stops, label }: { stops: Stop[]; label: (stop: Stop, index: number) => string }) {
   const { state, me } = useSharing();
-  const pins = stops.flatMap((s, i): Pin[] => (s.point ? [{ id: `${s.kind} ${s.rides[0]}`, point: s.point as Point, icon: s.kind === 'pickup' ? 'store' : 'home', label: label(s, i), dark: i > 0 }] : []));
+  const pins = stops.flatMap((s, i): Pin[] => (s.point ? [{ id: `${s.kind} ${s.rides[0]}`, point: s.point as Point, icon: s.kind === 'dropoff' ? 'home' : 'store', label: label(s, i), dark: i > 0 }] : []));
   return <LiveMap pins={pins} also={me} me={state === 'on'} height={300} />;
 }

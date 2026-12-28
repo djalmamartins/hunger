@@ -46,6 +46,8 @@ export function dayAndTime(iso: string, now = new Date()): string {
   return `${label}, ${clock(iso)}`;
 }
 
+export const firstName = (name: string) => name.trim().split(/\s+/)[0];
+
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Chave para o servidor reconhecer o mesmo envio repetido. Não é segredo. */

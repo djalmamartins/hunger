@@ -58,7 +58,7 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
     if (busy) return;
     const body = {
       store: cart.store.slug, items: toItems(cart), type, coupon, notes, customer_name: name, customer_phone: phone, payment_method: payment, change_for: payment === 'cash' ? change : '',
-      ...(type === 'delivery' && current ? { street: current.street, address_number: current.number, complement: current.complement ?? '', district: current.district, zipcode: current.zipcode ?? '', city: current.city, state: current.state, ...current.point } : {}),
+      ...(type === 'delivery' && current ? { street: current.street, address_number: current.number, complement: current.complement ?? '', district: current.district, zipcode: current.zipcode ?? '', city: current.city, state: current.state, ...current.point, at_door: current.at_door ? '1' : '0' } : {}),
     };
     // A mesma chave acompanha o mesmo pedido: se a internet cair no meio, tentar de novo não cria outro.
     const text = JSON.stringify(body);
@@ -92,6 +92,7 @@ function Checkout({ store, cart }: { store: Store; cart: Cart }) {
         {delivers ? <Choice icon="moto" label="Entrega" detail={current ? `${current.street}, ${current.number} – ${current.district}` : 'Adicione um endereço'} selected={type === 'delivery'} onPress={() => setType('delivery')} /> : null}
         {store.pickup ? <Choice icon="store" label="Retirar na loja" detail={[store.address.street, store.address.number].filter(Boolean).join(', ') || undefined} selected={type === 'pickup'} onPress={() => setType('pickup')} /> : null}
         {type === 'delivery' ? <Button label={current ? 'Trocar endereço' : 'Adicionar endereço'} icon="pin" kind="quiet" onPress={() => router.push('/addresses')} /> : null}
+        {type === 'delivery' && current ? <Text size={13} soft>{current.at_door ? 'O entregador leva até a sua porta.' : 'Entregamos na portaria ou no portão. Avisamos quando o entregador chegar.'}</Text> : null}
       </View>
       <Notice kind="error" text={problem} />
       {quote ? <Text soft>Previsão: {eta(quote.eta)}</Text> : null}
