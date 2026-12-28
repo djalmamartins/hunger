@@ -1,12 +1,13 @@
-import { api, brand, Button, clock, dayAndTime, errorText, Field, Header, Icon, Loaded, money, Notice, Screen, SpokenCode, Text, Title, useConfirm, useLoad, useTheme } from '@hunger/shared';
+import { api, brand, Button, clock, dayAndTime, errorText, Field, Header, Icon, Loaded, money, Notice, Screen, SpokenCode, Text, Title, useAction, useConfirm, useLoad, useTheme } from '@hunger/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 
 import { useOrderAlerts } from '@/order-alerts';
+import { arrivedTitle, courierName } from '@/order-alerts-rules';
 import { isOpen, Rating, stepsOf, Totals } from '@/parts';
 import { Tracker } from '@/tracker';
-import type { Order } from '@/types';
+import type { Arrival, Order } from '@/types';
 
 export default function OrderScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
@@ -16,14 +17,16 @@ export default function OrderScreen() {
   useEffect(() => {
     if (order) follow(order);
   }, [order, follow]);
+  const arrived = order?.status === 'delivering' && !!order.arrival;
   return (
-    <Screen header={<Header title={load.data ? `Pedido #${load.data.number}` : 'Pedido'} />} onRefresh={load.refresh} refreshing={load.refreshing}>
+    <Screen header={<Header title={load.data ? `Pedido #${load.data.number}` : 'Pedido'} />} onRefresh={load.refresh} refreshing={load.refreshing} footer={arrived ? <ArrivalActions order={order} onChange={load.setData} /> : undefined}>
       <Loaded load={load}>{(order) => <Detail order={order} fresh={!!fresh} onChange={load.setData} />}</Loaded>
     </Screen>
   );
 }
 
 function headline(order: Order): string {
+  if (order.failed) return 'Entrega não concluída';
   if (order.status === 'cancelled') return 'Pedido cancelado';
   if (order.status === 'completed') return order.type === 'delivery' ? 'Pedido entregue' : 'Pedido retirado';
   if (order.status === 'delivering') return 'Seu pedido está a caminho!';
@@ -41,6 +44,7 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
   const [busy, setBusy] = useState(false);
   const steps = stepsOf(order);
   const at = steps.findIndex(([s]) => s === order.status);
+  const arrival = order.status === 'delivering' ? order.arrival : null;
   const late = isOpen(order) && Date.parse(order.eta[1]) < Date.now();
 
   const cancel = async () => {
@@ -66,17 +70,17 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
           <Icon name={order.status === 'cancelled' ? 'close' : order.status === 'delivering' ? 'moto' : order.status === 'preparing' ? 'cutlery' : isOpen(order) && !fresh ? 'clock' : 'check'} size={40} color={brand.graphite} />
         </View>
         {fresh && order.status === 'new' ? <Text size={13} weight="semibold">Pedido realizado com sucesso</Text> : null}
-        <Text size={20} weight="bold" center accessibilityRole="header" accessibilityLiveRegion="polite">{headline(order)}</Text>
-        {isOpen(order) ? (
+        <Text size={20} weight="bold" center accessibilityRole="header" accessibilityLiveRegion="polite">{arrival ? arrivedTitle(order) : headline(order)}</Text>
+        {arrival ? <Text soft center>{order.at_door ? 'Está na sua porta' : 'Está na portaria ou no portão'} com o seu pedido da {order.store.name}.</Text> : isOpen(order) ? (
           <Text soft center>{late ? 'Está demorando mais que o previsto. Se precisar, ligue para a loja.' : `Previsão: ${clock(order.eta[0])} a ${clock(order.eta[1])}`}</Text>
         ) : null}
-        {order.status === 'cancelled' && order.cancel_reason ? <Text soft center>Motivo: {order.cancel_reason}</Text> : null}
+        {order.status === 'cancelled' && order.cancel_reason ? <Text soft center>{order.failed ? order.cancel_reason : `Motivo: ${order.cancel_reason}`}</Text> : null}
       </View>
       <Notice kind="error" text={error} />
 
-      {order.delivery_code ? <SpokenCode title={order.type === 'delivery' ? 'Código de entrega' : 'Código de retirada'} code={order.delivery_code} hint={order.type === 'delivery' ? 'Fale este código ao entregador quando ele chegar com o pedido, não antes.' : 'Fale este código na loja para retirar o pedido.'} /> : null}
+      {order.delivery_code ? <SpokenCode title={order.type === 'delivery' ? 'Código de entrega' : 'Código de retirada'} code={order.delivery_code} hint={arrival ? 'Fale o código só com o pedido na sua frente. Ele confirma que o pedido chegou até você.' : order.type === 'delivery' ? 'Fale este código ao entregador quando ele chegar com o pedido, não antes.' : 'Fale este código na loja para retirar o pedido.'} /> : null}
 
-      <Tracker order={order} />
+      {arrival ? <Waiting order={order} arrival={arrival} /> : <Tracker order={order} />}
 
       {order.status !== 'cancelled' ? (
         <View style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 18, padding: 16 }}>
@@ -123,9 +127,34 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
       {order.address ? <Text soft>Entrega em {[order.address.street, order.address.number, order.address.complement].filter(Boolean).join(', ')} – {order.address.district}</Text> : null}
       <Text size={12.5} soft>Pedido feito: {dayAndTime(order.steps.new!)}</Text>
 
-      {isOpen(order) && order.store.phone ? <Button label="Ligar para a loja" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${order.store.phone}`)} /> : null}
+      {isOpen(order) && !arrival && order.store.phone ? <Button label="Ligar para a loja" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${order.store.phone}`)} /> : null}
       {order.can_cancel ? <Button label="Cancelar pedido" kind="danger" busy={busy} onPress={cancel} /> : null}
       {!isOpen(order) ? <Button label="Pedir de novo nesta loja" icon="refresh" kind="quiet" onPress={() => router.push({ pathname: '/store/[slug]', params: { slug: order.store.slug } })} /> : null}
+    </>
+  );
+}
+
+/** Até quando o entregador espera, e o recado que ele mandou. */
+function Waiting({ order, arrival }: { order: Order; arrival: Arrival }) {
+  const until = arrival.wait_until;
+  const over = until !== null && Date.parse(until) <= Date.now();
+  const time = until && clock(until).replace(':', 'h');
+  return (
+    <>
+      {arrival.message ? <Notice title={`Recado de ${courierName(order) === 'O entregador' ? 'quem está entregando' : courierName(order)}`} text={arrival.message} /> : null}
+      {until ? <Notice title={over ? `O tempo de espera acabou às ${time}` : `${courierName(order)} espera até ${time}`} text={over ? 'A entrega pode ser encerrada a qualquer momento.' : 'Depois disso, a entrega pode ser encerrada.'} /> : null}
+    </>
+  );
+}
+
+function ArrivalActions({ order, onChange }: { order: Order; onChange: (o: Order) => void }) {
+  const { busy, error, run } = useAction();
+  const going = order.at_door ? 'Estou indo abrir' : 'Estou descendo';
+  return (
+    <>
+      <Notice kind="error" text={error} />
+      {order.arrival?.coming_at ? <Text weight="semibold" center accessibilityLiveRegion="polite">Avisamos que você está indo.</Text> : <Button label={going} busy={busy} onPress={() => run(async () => onChange(await api<Order>(`/orders/${order.id}/coming`, {})))} />}
+      {order.store.phone ? <Button label="Falar com a loja" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${order.store.phone}`)} /> : null}
     </>
   );
 }

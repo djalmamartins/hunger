@@ -181,26 +181,40 @@ export function Choice({ label, detail, icon, selected, onPress }: { label: stri
   );
 }
 
-export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+export function Check({ label, detail, checked, onChange }: { label: string; detail?: string; checked: boolean; onChange: (value: boolean) => void }) {
   const theme = useTheme();
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => onChange(!checked)} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: checked ? 0 : 2, borderColor: theme.textSoft, backgroundColor: checked ? brand.yellow : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{checked ? <Icon name="check" size={17} color={brand.graphite} /> : null}</View>
-      <Text size={13.5} style={{ flex: 1 }}>
-        {label}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text size={13.5} weight={detail ? 'semibold' : 'regular'}>
+          {label}
+        </Text>
+        {detail ? (
+          <Text size={12.5} soft>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
 
-export function Notice({ text, kind = 'info' }: { text: string | null | undefined; kind?: 'info' | 'error' }) {
+export function Notice({ title, text, kind = 'info' }: { title?: string; text: string | null | undefined; kind?: 'info' | 'error' }) {
   const theme = useTheme();
   if (!text) return null;
   return (
     <View accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: 12, backgroundColor: theme.muted, borderLeftWidth: 4, borderLeftColor: kind === 'error' ? theme.danger : brand.yellow, paddingHorizontal: 14, paddingVertical: 12 }}>
-      <Text size={13.5} weight="medium" style={{ flex: 1 }}>
-        {text}
-      </Text>
+      <View style={{ flex: 1 }}>
+        {title ? (
+          <Text size={14} weight="semibold">
+            {title}
+          </Text>
+        ) : null}
+        <Text size={13.5} weight={title ? 'regular' : 'medium'} soft={!!title}>
+          {text}
+        </Text>
+      </View>
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { allowSearch, api, ApiError, Button, Choice, errorText, Field, findPlace, hasMaps, Header, Notice, PointPicker, Screen, Text, useAction, zipMask, type Point } from '@hunger/shared';
+import { allowSearch, api, ApiError, Button, Check, Choice, errorText, Field, findPlace, hasMaps, Header, Notice, PointPicker, Screen, Text, useAction, zipMask, type Point } from '@hunger/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -20,6 +20,7 @@ export default function AddressForm() {
     label: old?.label ?? '', zipcode: zipMask(old?.zipcode ?? ''), street: old?.street ?? '', number: old?.number ?? '', complement: old?.complement ?? '', district: old?.district ?? '',
     city: old?.city ?? '', state: old?.state ?? '',
   });
+  const [atDoor, setAtDoor] = useState(old?.at_door ?? false);
   const [map, setMap] = useState<{ start: Point | null; found: boolean } | null>(null);
   const [point, setPoint] = useState<Point | null>(null);
   const input = (key: keyof typeof form, label: string, props: Partial<Parameters<typeof Field>[0]> = {}) => <Field label={label} value={form[key]} onChangeText={(v) => setForm((f) => ({ ...f, [key]: v }))} {...props} />;
@@ -62,7 +63,7 @@ export default function AddressForm() {
 
   const save = (chosen: Point | null) =>
     run(async () => {
-      const next = await api<Address[]>(old ? `/addresses/${old.id}` : '/addresses', { ...form, ...chosen });
+      const next = await api<Address[]>(old ? `/addresses/${old.id}` : '/addresses', { ...form, ...chosen, at_door: atDoor ? '1' : '0' });
       replace(next, old ? undefined : next[0]?.id);
       router.back();
     });
@@ -143,6 +144,8 @@ export default function AddressForm() {
           </View>
           {input('district', 'Bairro', { hint: 'O bairro define a taxa de entrega de cada loja.', maxLength: 80 })}
           {input('label', 'Nome do endereço (opcional)', { placeholder: 'Casa, trabalho...', maxLength: 40 })}
+          <Notice title="Entregamos na portaria ou no portão" text="O entregador não é obrigado a subir. Avisamos quando ele estiver chegando." />
+          <Check label="Preciso receber na porta" detail="Para idosos e pessoas com deficiência ou mobilidade reduzida. Sem custo e sem precisar explicar." checked={atDoor} onChange={setAtDoor} />
         </>
       ) : null}
     </Screen>

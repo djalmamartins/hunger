@@ -4,11 +4,14 @@ import { AppState } from 'react-native';
 
 import { useCourier } from './courier';
 import { nextRinging } from './ride-bell-rules';
-import type { Desk } from './types';
+import type { Desk, Ride } from './types';
 
 const EVERY = 8000;
 type Value = { desk: Desk | null; failed: boolean; reload: () => Promise<void>; ringing: string[]; hush: () => void };
 const Context = createContext<Value | null>(null);
+
+/** Corridas que ainda pedem uma viagem: as aceitas e as que voltam para a loja. */
+export const onRoad = (desk: Desk | null): Ride[] => (desk ? [...desk.mine, ...(desk.closed ?? []).filter((r) => r.result?.goods === 'return')] : []);
 
 /** Corridas em uma leitura só para todas as abas. `ringing` são as corridas novas que ainda tocam o sino (ride-bell.tsx). */
 export function DeskProvider({ children }: { children: ReactNode }) {

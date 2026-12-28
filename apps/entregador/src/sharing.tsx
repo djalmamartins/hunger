@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { AppState, Linking, View } from 'react-native';
 
 import { roams, useCourier } from './courier';
-import { useDesk } from './desk';
+import { onRoad, useDesk } from './desk';
 
 /** Em entrega o cliente está olhando; disponível, a posição só serve para escolher quem está perto da loja. */
 const EVERY = { delivering: 8000, online: 25_000 };
@@ -26,8 +26,8 @@ export function SharingProvider({ children }: { children: ReactNode }) {
   const { profile } = useCourier();
   // Só da equipe de uma loja: disponível, a posição não serve para nada e não é enviada.
   const online = !!desk?.online && roams(profile);
-  const needed = online || !!desk?.mine.length;
-  const riding = !!desk?.mine.length;
+  const needed = online || !!onRoad(desk).length;
+  const riding = !!onRoad(desk).length;
   const delivering = !!desk?.mine.some((r) => r.status === 'delivering');
 
   const check = useCallback(async () => {

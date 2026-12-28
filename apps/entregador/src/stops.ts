@@ -1,10 +1,11 @@
 import { distance, type Point } from '../../shared/src/geo.ts';
 
-export type StopRide = { id: string; status: 'ready' | 'delivering' | 'completed'; store: { name: string; address: string } };
-export type Stop = { kind: 'pickup' | 'dropoff'; rides: string[]; point: Point | null };
+export type StopRide = { id: string; status: 'ready' | 'delivering' | 'completed' | 'cancelled'; result?: { goods: string | null } | null; store: { name: string; address: string } };
+export type Stop = { kind: 'pickup' | 'dropoff' | 'return'; rides: string[]; point: Point | null };
 
 /**
  * Ordem das paradas: sempre a mais perto de onde ele estará, sem ir ao cliente antes de retirar o pedido dele.
+ * Pedido não entregue que a loja quer de volta também é parada.
  * Pedidos da mesma loja viram uma retirada só. Parada sem ponto conhecido fica para o fim, na ordem em que chegou.
  */
 export function planStops(rides: StopRide[], me: Point | null, pointOf: (id: string, kind: Stop['kind']) => Point | null): Stop[] {
@@ -13,6 +14,7 @@ export function planStops(rides: StopRide[], me: Point | null, pointOf: (id: str
   const stores = new Map<string, Stop>();
   for (const r of rides) {
     if (r.status === 'delivering') waiting.push(dropoff(r.id));
+    if (r.result?.goods === 'return') waiting.push({ kind: 'return', rides: [r.id], point: pointOf(r.id, 'return') });
     if (r.status !== 'ready') continue;
     const key = `${r.store.name}|${r.store.address}`;
     const same = stores.get(key);

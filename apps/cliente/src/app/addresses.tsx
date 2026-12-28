@@ -26,7 +26,7 @@ export default function Addresses() {
       {list.map((a) => (
         <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <View style={{ flex: 1 }}>
-            <Choice icon="pin" label={a.label} detail={`${[a.street, a.number, a.complement].filter(Boolean).join(', ')}\n${a.district} – ${a.city}/${a.state}`} selected={current?.id === a.id} onPress={() => (select(a.id), router.back())} />
+            <Choice icon="pin" label={a.label} detail={`${[a.street, a.number, a.complement].filter(Boolean).join(', ')}\n${a.district} – ${a.city}/${a.state}${a.at_door ? '\nReceber na porta' : ''}`} selected={current?.id === a.id} onPress={() => (select(a.id), router.back())} />
           </View>
           <IconButton name="edit" label={`Editar ${a.label}`} onPress={() => router.push({ pathname: '/address-new', params: { id: String(a.id) } })} />
           <IconButton name="trash" label={`Apagar ${a.label}`} onPress={() => remove(a)} />
