@@ -1,16 +1,16 @@
-import { api, brand, Button, distance, Empty, GuideMap, Icon, IconButton, Notice, readJson, Screen, SpokenCode, Text, useAction, useTheme, writeJson } from '@hunger/shared';
+import { api, brand, Button, distance, Empty, GuideMap, Icon, IconButton, Notice, readJson, Screen, SpokenCode, Text, useAction, useDial, useTheme, writeJson } from '@hunger/shared';
 import { setAudioModeAsync } from 'expo-audio';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useCourier } from '@/courier';
 import { onRoad, useDesk } from '@/desk';
 import { minutesText, speech, stepText } from '@/guide';
-import { AtDoor, callCustomer, DeliveryActions } from '@/issue';
+import { AtDoor, DeliveryActions, useCallCustomer } from '@/issue';
 import { delivered, openGoogleMaps, openWaze } from '@/ride-card';
 import { useStops } from '@/ride-map';
 import { SharingCard, useSharing } from '@/sharing';
@@ -30,6 +30,8 @@ export default function NavigateScreen() {
   const { busy, error, run } = useAction();
   const { profile } = useCourier();
   const { state, me } = useSharing();
+  const dial = useDial();
+  const callCustomer = useCallCustomer();
   const rides = onRoad(desk);
   const stops = useStops(rides);
   const held = useRef<Stop | null>(null);
@@ -109,10 +111,7 @@ export default function NavigateScreen() {
               <Text size={13} soft>{stepText(progress.left)}</Text>
             </View>
           ) : null}
-          {place.phone ? <IconButton name="phone" label={`Ligar para ${place.name}`} background={theme.muted} color={theme.text} onPress={() => (pickup || back ? Linking.openURL(`tel:${place.phone}`) : run(async () => {
-            await callCustomer(ride);
-            await reload();
-          }))} /> : null}
+          {place.phone ? <IconButton name="phone" label={`Ligar para ${place.name}`} background={theme.muted} color={theme.text} onPress={() => (pickup || back ? dial(place.phone!) : run(() => callCustomer(ride)))} /> : null}
         </View>
         {codes.map((r) => <SpokenCode key={r.id} title={`Código de retirada do #${r.number}`} code={r.pickup_code ?? ''} hint="Fale este código na loja." />)}
         {pickup ? rides.filter((r) => r.team && stop.rides.includes(r.id)).map((r) => <Button key={r.id} label={`Saí para entregar o #${r.number}`} busy={busy} onPress={() => run(async () => {

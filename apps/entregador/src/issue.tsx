@@ -1,16 +1,21 @@
-import { api, brand, Button, clock, firstName, Icon, money, Notice, Text, useAction, useTheme } from '@hunger/shared';
+import { api, brand, Button, clock, firstName, Icon, money, Notice, Text, useAction, useDial, useTheme } from '@hunger/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 
 import { DeliverSheet } from './deliver-sheet';
 import { useDesk } from './desk';
 import type { Result, Ride } from './types';
 
 /** Abre o discador. Com um problema aberto, a ligação conta como tentativa de contato. */
-export async function callCustomer(ride: Ride): Promise<void> {
-  await Linking.openURL(`tel:${ride.customer.phone}`);
-  if (ride.issue) await api(`/courier/rides/${ride.id}/call`, {});
+export function useCallCustomer() {
+  const dial = useDial();
+  const { reload } = useDesk();
+  return async (ride: Ride): Promise<void> => {
+    if (!ride.customer.phone || !(await dial(ride.customer.phone)) || !ride.issue) return;
+    await api(`/courier/rides/${ride.id}/call`, {});
+    await reload();
+  };
 }
 
 export function AtDoor() {
@@ -75,8 +80,9 @@ export function DeliveryActions({ ride, onDone }: { ride: Ride; onDone: () => vo
 export const earned = (r: Ride) => (r.result ? (r.result.earning === null ? null : r.result.earning + (r.result.goods === 'returned' ? (r.result.return_fee ?? 0) : 0)) : r.earning);
 
 export function SupportButton() {
+  const dial = useDial();
   const phone = useDesk().desk?.support_phone;
-  return phone ? <Button label="Falar com a equipe Hunger" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${phone}`)} /> : null;
+  return phone ? <Button label="Falar com a equipe Hunger" icon="phone" kind="quiet" onPress={() => dial(phone)} /> : null;
 }
 
 /** O que fazer com a comida depois de uma entrega não concluída. */
