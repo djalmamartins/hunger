@@ -246,7 +246,30 @@ final class PixTest extends TestCase
         self::assertStringContainsString('Esperamos 10 minutos.', PixPayments::message($this->find($uuid), 'Loja A'));
         // O cliente contestou.
         $this->pix()->decide($this->find($uuid), true, 'O interfone estava quebrado.', 1);
-        self::assertSame(['due', 'hunger'], [$this->find($uuid)->pix->state, $this->issue($uuid)->paid_by]);
+        // Volta sem a taxa de entrega, que paga o entregador: a loja não ganha nem perde.
+        self::assertSame(['due', '25.00', 'store'], [$this->find($uuid)->pix->state, $this->find($uuid)->pix->refund_amount, $this->issue($uuid)->paid_by]);
+        self::assertStringContainsString('taxa de entrega de ' . money(600), PixPayments::message($this->find($uuid), 'Loja A'));
+        self::assertSame([2500, 0], [(new Metrics())->pix(30, 800)['refunds'], (new Metrics())->share(30, 800)['failed']]);
+        (new Issues($this->db))->review($this->find($uuid), 'store', false, 'A loja mandou o endereço errado.', 1);
+        self::assertSame(['due', '31.00'], [$this->find($uuid)->pix->state, $this->find($uuid)->pix->refund_amount]);
+    }
+
+    public function testUnsafeDeliveryRefundsEverything(): void
+    {
+        $uuid = $this->delivering();
+        CourierDesk::forUser(4)->act($uuid, 'issue', 'unsafe');
+        $this->pix()->decide($this->find($uuid), true, 'Sem culpa do cliente.', 1);
+        self::assertSame(['31.00', 'hunger'], [$this->find($uuid)->pix->refund_amount, $this->issue($uuid)->paid_by]);
+    }
+
+    public function testFreeDeliveryHasNoFeeToKeep(): void
+    {
+        $uuid = $this->noShow();
+        $this->db->exec('UPDATE orders SET delivery_fee = 0, total = 25');
+        $this->db->exec('UPDATE order_payments SET amount = 25');
+        $this->pix()->decide($this->find($uuid), true, 'O interfone estava quebrado.', 1);
+        self::assertSame(['25.00', 'store'], [$this->find($uuid)->pix->refund_amount, $this->issue($uuid)->paid_by]);
+        self::assertStringNotContainsString('taxa de entrega', PixPayments::message($this->find($uuid), 'Loja A'));
     }
 
     public function testRefundFollowsTheFault(): void

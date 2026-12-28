@@ -77,7 +77,7 @@ final class Orders extends TenantRepository
             'refunded' => $pix->refunded($order, $userId),
             default => throw new OrderError('Ação desconhecida.'),
         };
-        Audit::record('update', 'order_payments', (int)$order->id, ['situacao' => $order->pix->state], ['acao' => $do, 'valor' => $order->pix->amount]);
+        Audit::record('update', 'order_payments', (int)$order->id, ['situacao' => $order->pix->state], ['acao' => $do, 'valor' => $do === 'refunded' ? $order->pix->refund_amount : $order->pix->amount]);
     }
 
     /** O que a loja resolve num problema de entrega: encerrar, pedir o pedido de volta ou não, e confirmar que ele voltou. */

@@ -83,7 +83,9 @@ Código em `Orders\PixCode` (monta o copia e cola) e `Orders\PixPayments` (tudo 
 - **Prazo:** 15 minutos sem pagamento confirmado nem aviso do cliente cancelam o pedido. Depois disso o cliente ainda pode dizer que tinha pago, por 7 dias.
 - **Entrega:** o entregador vê "Já pago por Pix", não cobra e não informa recebimento. O código do cliente continua valendo.
 - **Devolução:** pedido pago e cancelado deve o valor inteiro ao cliente. A loja devolve pelo banco e marca "Já devolvi". Se o cliente disse que pagou e a loja não tinha confirmado, ela responde primeiro se caiu.
-- **Entrega não concluída:** falha da loja ou do entregador devolve tudo. Falha do cliente ou risco: a equipe decide no pedido, com motivo que o cliente lê, e pode rever uma negativa. Sem devolução, a loja paga a taxa do entregador com o dinheiro do pedido; com devolução, paga o Hunger.
+- **Entrega não concluída:** falha da loja ou do entregador devolve tudo. Falha do cliente ou risco: a equipe decide no pedido, com motivo que o cliente lê, e pode rever uma negativa. Sem devolução, a loja paga a taxa do entregador com o dinheiro do pedido.
+- **Falha do cliente com devolução** (Djalma, 28/12/2026): volta o valor menos a taxa de entrega que o cliente pagou, e a loja paga o entregador com ela. Se a entrega era grátis, volta tudo e a loja paga o entregador. No risco, sem culpa definida, volta tudo e paga o Hunger. O valor fica em `order_payments.refund_amount`.
+- **Culpa trocada depois de devolvido:** o valor já devolvido não muda. Se faltar a taxa de entrega para o cliente, a equipe acerta com a loja por fora.
 - **Contas:** o valor inteiro cai para a loja, então ela deve ao Hunger a comissão e a taxa do entregador. Aparece em Financeiro (painel) e em Negócio (CMS). Nada é cobrado sozinho. Pedido pago, não entregue e sem devolução não entra na comissão.
 - **Provedor no futuro:** grava o próprio código em `PixPayments::open()` e chama `confirm()` quando avisar que o dinheiro caiu. As telas continuam as mesmas.
 

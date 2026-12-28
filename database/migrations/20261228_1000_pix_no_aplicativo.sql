@@ -19,6 +19,7 @@ CREATE TABLE order_payments (
   paid_at DATETIME DEFAULT NULL,
   confirmed_by INT UNSIGNED DEFAULT NULL,
   refund ENUM('check','not_found','review','due','done','denied') DEFAULT NULL COMMENT 'só em pedido cancelado; Orders\\PixPayments',
+  refund_amount DECIMAL(10,2) DEFAULT NULL COMMENT 'quanto volta: tudo, ou sem a taxa de entrega quando a falha foi do cliente',
   refund_note VARCHAR(255) DEFAULT NULL,
   refund_by INT UNSIGNED DEFAULT NULL,
   refund_at DATETIME DEFAULT NULL,

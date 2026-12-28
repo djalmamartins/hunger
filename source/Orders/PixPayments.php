@@ -68,6 +68,9 @@ final class PixPayments
     public static function message(object $order, string $store): string
     {
         $value = money(cents($order->pix->amount));
+        $back = money(cents($order->pix->refund_amount ?? $order->pix->amount));
+        $kept = cents($order->pix->amount) - cents($order->pix->refund_amount ?? $order->pix->amount);
+        $fee = $kept > 0 ? ' A taxa de entrega de ' . money($kept) . ' não volta, porque o entregador foi até o endereço.' : '';
         return match ($order->pix->state) {
             'waiting' => "Copie o código e pague no aplicativo do seu banco. Depois volte aqui e toque em Já paguei. O preparo começa quando {$store} confirmar que o dinheiro caiu.",
             'checking' => "Avisamos {$store}. O preparo começa assim que a loja confirmar que o dinheiro caiu.",
@@ -75,9 +78,9 @@ final class PixPayments
             'lapsed' => 'Não pague mais o código deste pedido. Se você já tinha pago, avise a loja para ela conferir e devolver.',
             'check' => "Avisamos {$store}. Se o Pix de {$value} tiver caído, a loja devolve o valor.",
             'not_found' => "{$store} não encontrou este Pix. Se o dinheiro saiu da sua conta, ligue para a loja com o comprovante em mãos.",
-            'review' => "A equipe Hunger está analisando a devolução de {$value} e vai dar uma resposta.",
-            'due' => "{$store} vai devolver {$value} por Pix, para a conta que pagou.",
-            'done' => "{$store} informou que devolveu {$value} em " . date('d/m \à\s H:i', strtotime((string)$order->pix->refund_at)) . '.',
+            'review' => "A equipe Hunger está analisando a devolução de {$back} e vai dar uma resposta.{$fee}",
+            'due' => "{$store} vai devolver {$back} por Pix, para a conta que pagou.{$fee}",
+            'done' => "{$store} informou que devolveu {$back} em " . date('d/m \à\s H:i', strtotime((string)$order->pix->refund_at)) . ".{$fee}",
             'denied' => 'A devolução não foi aprovada. Motivo: ' . $order->pix->refund_note,
         };
     }
@@ -107,6 +110,7 @@ final class PixPayments
             }
             $cancelled = $o->status === Status::CANCELLED;
             $this->db->prepare('UPDATE order_payments SET paid_at = NOW(), confirmed_by = :u, refund = :r WHERE order_id = :o')->execute(['u' => $userId, 'r' => $cancelled ? 'due' : null, 'o' => $o->id]);
+            $this->settle((int)$o->id);
             $this->db->prepare("UPDATE orders SET payment_status = 'paid', received_method = :m WHERE id = :o")->execute(['m' => self::METHOD, 'o' => $o->id]);
             if (!$cancelled) {
                 $o->payment_status = 'paid';
@@ -144,7 +148,7 @@ final class PixPayments
                 throw new OrderError('O Pix deste pedido já foi resolvido. Atualize a tela.');
             }
             $this->db->prepare('UPDATE order_payments SET refund = :r, refund_by = :u, refund_at = NOW(), refund_note = COALESCE(:n, refund_note) WHERE order_id = :o')->execute(['r' => $to, 'u' => $userId, 'n' => $note, 'o' => $o->id]);
-            $this->settleCourier((int)$o->id);
+            $this->settle((int)$o->id);
         });
     }
 
@@ -152,6 +156,7 @@ final class PixPayments
     public function cancelled(int $orderId): void
     {
         $this->db->prepare("UPDATE order_payments SET refund = IF(paid_at IS NOT NULL, 'due', IF(claimed_at IS NOT NULL, 'check', NULL)) WHERE order_id = :o")->execute(['o' => $orderId]);
+        $this->settle($orderId);
     }
 
     /** Entrega não concluída: a devolução acompanha a falha, também quando a equipe troca. Dinheiro já devolvido não muda. */
@@ -160,13 +165,18 @@ final class PixPayments
         $byPerson = $fault === null || $fault === 'customer';
         $this->db->prepare('UPDATE order_payments SET refund = :r WHERE order_id = :o AND paid_at IS NOT NULL AND ' . ($byPerson ? "refund = 'due' AND refund_note IS NULL" : "refund IN ('review','denied')"))
             ->execute(['r' => $byPerson ? 'review' : 'due', 'o' => $orderId]);
-        $this->settleCourier($orderId);
+        $this->settle($orderId);
     }
 
-    /** Sem devolução, a taxa do entregador sai do próprio pedido, que está com a loja. Com devolução, o Hunger paga. */
-    private function settleCourier(int $orderId): void
+    /**
+     * Quanto volta e quem paga o entregador. Falha do cliente: a taxa de entrega que ele pagou não volta, e a loja paga o entregador com ela.
+     * Risco para o entregador, sem culpa definida: volta tudo e o Hunger paga. Sem devolução, a taxa sai do pedido, que está com a loja.
+     */
+    private function settle(int $orderId): void
     {
-        $this->db->prepare("UPDATE delivery_issues i JOIN order_payments p ON p.order_id = i.order_id SET i.paid_by = IF(p.refund IN ('due','done'), 'hunger', 'store')
+        $this->db->prepare("UPDATE order_payments p JOIN orders o ON o.id = p.order_id LEFT JOIN delivery_issues i ON i.order_id = p.order_id AND i.status = 'failed'
+            SET p.refund_amount = p.amount - IF(i.fault = 'customer', o.delivery_fee, 0) WHERE p.order_id = :o AND p.paid_at IS NOT NULL AND p.refund IN ('review','due','denied')")->execute(['o' => $orderId]);
+        $this->db->prepare("UPDATE delivery_issues i JOIN order_payments p ON p.order_id = i.order_id SET i.paid_by = IF(i.fault IS NULL AND p.refund IN ('due','done'), 'hunger', 'store')
             WHERE i.order_id = :o AND i.status = 'failed' AND i.paid_by IS NOT NULL AND p.paid_at IS NOT NULL AND (i.fault IS NULL OR i.fault = 'customer')")->execute(['o' => $orderId]);
     }
 
