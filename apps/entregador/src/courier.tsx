@@ -35,6 +35,9 @@ export function CourierProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
+/** Recebe corrida do Hunger: só então a posição serve para escolher quem está mais perto da loja. */
+export const roams = (profile: Profile | null) => profile?.status === 'approved' && profile.other_stores;
+
 export function useCourier(): Value {
   const value = useContext(Context);
   if (!value) throw new Error('CourierProvider ausente');

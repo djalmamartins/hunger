@@ -37,6 +37,7 @@ export function ApplicationStatus({ profile }: { profile: Profile }) {
       </View>
       {profile.note ? <Notice text={profile.note} /> : null}
       {c.action ? <Button label={c.action} onPress={() => router.push('/signup')} /> : <Button label="Verificar agora" kind="quiet" busy={refreshing} onPress={refresh} />}
+      {profile.status === 'blocked' ? null : <Button label="Tenho o código de uma loja" icon="store" kind="quiet" onPress={() => router.push('/team')} />}
       <View style={{ marginTop: 12 }}>
         <Row icon="logout" label="Sair" onPress={signOut} />
         <Row icon="trash" label="Excluir minha conta" danger onPress={() => router.push('/close-account')} />

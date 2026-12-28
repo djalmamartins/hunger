@@ -14,7 +14,7 @@ const Context = createContext<Value | null>(null);
 export function DeskProvider({ children }: { children: ReactNode }) {
   const { account } = useSession();
   const { profile, reload: reloadProfile } = useCourier();
-  const approved = !!account && profile?.status === 'approved';
+  const works = !!account && !!profile?.can_work;
   const [desk, setDesk] = useState<Desk | null>(null);
   const [failed, setFailed] = useState(false);
   const known = useRef<Set<string> | null>(null);
@@ -23,7 +23,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   const hush = useCallback(() => setRinging([]), []);
 
   const reload = useCallback(async () => {
-    if (!approved) return;
+    if (!works) return;
     // Resposta antiga que chega depois de uma mais nova é ignorada.
     const mine = ++turn.current;
     try {
@@ -39,10 +39,10 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       setFailed(true);
       reloadProfile();
     }
-  }, [approved, reloadProfile]);
+  }, [works, reloadProfile]);
 
   useEffect(() => {
-    if (!approved) {
+    if (!works) {
       turn.current++;
       known.current = null;
       setDesk(null);
@@ -56,7 +56,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
       listener.remove();
     };
-  }, [approved, reload]);
+  }, [works, reload]);
 
   const value = useMemo(() => ({ desk, failed, reload, ringing, hush }), [desk, failed, reload, ringing, hush]);
   return <Context.Provider value={value}>{children}</Context.Provider>;

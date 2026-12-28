@@ -9,6 +9,7 @@ use Source\Core\Connect;
 use Source\Delivery\CourierDesk;
 use Source\Delivery\CourierSignup;
 use Source\Delivery\Directions;
+use Source\Delivery\Membership;
 use Source\Delivery\Tracking;
 use Source\Models\User;
 use Source\Orders\Status;
@@ -20,15 +21,17 @@ final class Courier extends Endpoint
     private function desk(): CourierDesk
     {
         $desk = CourierDesk::forUser($this->user()->id);
-        return $desk !== null && $desk->approved() ? $desk : throw new ApiError('courier_not_approved', 'Sua inscrição ainda não foi aprovada.', 403);
+        return $desk !== null && $desk->canWork() ? $desk : throw new ApiError('courier_not_approved', 'Sua inscrição ainda não foi aprovada.', 403);
     }
 
     private static function profile(User $user): array
     {
         $signup = new CourierSignup($user->id);
         $c = $signup->courier();
+        $desk = CourierDesk::forUser($user->id);
+        $teams = array_map(static fn(object $s): array => ['id' => $s->uuid, 'name' => $s->name, 'logo' => $s->logo ? asset($s->logo) : null, 'city' => $s->city], $desk?->teams() ?? []);
         $labels = static fn(array $m): array => array_map(static fn(string $k, string $v): array => ['key' => $k, 'label' => $v], array_keys($m), $m);
-        return ['name' => $user->name, 'status' => $c->status ?? 'none', 'online' => (bool)($c->is_online ?? 0), 'note' => $c->review_note ?? null, 'cities' => $signup->cities(),
+        return ['name' => $user->name, 'status' => $c->status ?? 'none', 'online' => (bool)($c->is_online ?? 0), 'note' => $c->review_note ?? null, 'can_work' => (bool)$desk?->canWork(), 'teams' => $teams, 'other_stores' => (bool)($c->other_stores ?? 1), 'cities' => $signup->cities(),
             'signup' => ['vehicle' => $c->vehicle ?? 'moto', 'city' => $c->city ?? null, 'document' => $c->document ?? null, 'birth_date' => $c->birth_date ?? null, 'plate' => $c->plate ?? null,
                 'license_number' => $c->license_number ?? null, 'license_expires_on' => $c->license_expires_on ?? null, 'pix_key' => $c->pix_key ?? null],
             'documents' => $c ? array_keys($signup->documents((int)$c->id)) : [], 'missing' => $labels($signup->missing($c)), 'applied_at' => self::at($c->applied_at ?? null)];
@@ -37,7 +40,7 @@ final class Courier extends Endpoint
     private static function ride(object $o): array
     {
         $known = $o->street !== null;
-        return ['id' => $o->uuid, 'number' => (int)$o->number, 'status' => $o->status, 'earning' => cents($o->courier_fee), 'items' => self::items($o),
+        return ['id' => $o->uuid, 'number' => (int)$o->number, 'status' => $o->status, 'team' => $o->courier_pool === 'store', 'earning' => $o->courier_pool === 'store' ? null : cents($o->courier_fee), 'items' => self::items($o),
             'store' => ['name' => $o->store, 'logo' => $o->store_logo ? asset($o->store_logo) : null, 'phone' => $o->store_phone, 'address' => implode(', ', array_filter([$o->store_street, $o->store_number])), 'district' => $o->store_district, 'city' => $o->store_city, 'state' => $o->store_state, 'point' => Tracking::point($o->store_lat, $o->store_lng)],
             'offer_seconds' => $o->offer_seconds ?? null,
             // Nome, telefone e endereço só entre o aceite e a entrega (LGPD): CourierDesk já devolve sem eles fora disso.
@@ -85,6 +88,40 @@ final class Courier extends Endpoint
             $on = !empty($in['online']);
             $this->desk()->setOnline($on);
             return ['online' => $on];
+        });
+    }
+
+    /** Entra na equipe de uma loja com o código que ela passou. */
+    public function join(array $data): void
+    {
+        $this->run(function (array $in): array {
+            $user = $this->user();
+            $this->limit('courier.join', 10, 900);
+            $store = (new Membership(Connect::getInstance()))->join($user->id, self::str($in, 'code'));
+            return ['store' => $store, 'profile' => self::profile($user)];
+        });
+    }
+
+    public function leave(array $data): void
+    {
+        $this->run(function () use ($data): array {
+            $desk = $this->desk();
+            foreach ($desk->teams() as $store) {
+                if ($store->uuid === (string)$data['id']) {
+                    (new Membership(Connect::getInstance()))->leave((int)$store->id, (int)$desk->courier->id);
+                    return self::profile($this->user());
+                }
+            }
+            throw self::notFound('Você não está na equipe desta loja.');
+        });
+    }
+
+    /** Da equipe de uma loja e aprovado pelo Hunger: escolhe se recebe corrida das outras lojas. */
+    public function otherStores(array $data): void
+    {
+        $this->run(function (array $in): array {
+            $this->desk()->setOtherStores(!empty($in['on']));
+            return self::profile($this->user());
         });
     }
 

@@ -65,6 +65,7 @@ O entregador fala o código de retirada na loja, que libera o pedido no painel. 
 
 - A corrida é oferecida por 40 segundos ao entregador disponível mais perto da loja, em linha reta, e depois ao próximo (`source/Delivery/Dispatch.php`). Sem resposta de ninguém, ou sem o ponto da loja marcado, ela aparece para todos os disponíveis da cidade.
 - A aba Rota ordena as paradas da mais perto para a mais longe, sem ir a um cliente antes de retirar o pedido dele (`entregador/src/stops.ts`).
+- **Equipe da loja:** quem entrega para uma loja entra com o código dela (`entregador/src/app/team.tsx`) e usa o aplicativo de graça, sem inscrição. Ele marca "Saí para entregar" e pede o código do cliente na entrega. `more-rides.tsx` convida para receber também corridas de outras lojas. Regras em `docs/CMS.md`.
 - "Iniciar caminho" abre o caminho pelas ruas dentro do aplicativo (`entregador/src/app/navigate.tsx`): mapa que acompanha, instruções, voz e troca sozinha da loja para o cliente. Saiu mais de 60 m da linha, o caminho é refeito. As contas ficam em `entregador/src/guide.ts`. O caminho vem do servidor (`POST /courier/directions`) e precisa do programa de rotas, ver `docs/ROTAS.md`; sem ele ficam os botões do Google Maps e do Waze.
 - O caminho é o de carro e moto também para quem entrega de bicicleta, e não conhece o trânsito do momento.
 

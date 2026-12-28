@@ -49,7 +49,7 @@ final class Tracking
         $this->db->exec('DELETE FROM courier_positions WHERE recorded_at < NOW() - INTERVAL ' . self::KEEP_MINUTES . ' MINUTE');
         // A condição vai no próprio INSERT: posição que chega depois da entrega ou de ficar indisponível não é gravada.
         $stmt = $this->db->prepare("INSERT INTO courier_positions (courier_id, lat, lng, accuracy, recorded_at)
-            SELECT :c, :lat, :lng, :a, NOW() FROM DUAL WHERE EXISTS (SELECT 1 FROM orders WHERE courier_id = :c2 AND status = 'delivering') OR EXISTS (SELECT 1 FROM couriers WHERE id = :c3 AND status = 'approved' AND is_online = 1)
+            SELECT :c, :lat, :lng, :a, NOW() FROM DUAL WHERE EXISTS (SELECT 1 FROM orders WHERE courier_id = :c2 AND status = 'delivering') OR EXISTS (SELECT 1 FROM couriers WHERE id = :c3 AND status = 'approved' AND other_stores = 1 AND is_online = 1)
             ON DUPLICATE KEY UPDATE lat = VALUES(lat), lng = VALUES(lng), accuracy = VALUES(accuracy), recorded_at = VALUES(recorded_at)");
         $stmt->execute(['c' => $courierId, 'c2' => $courierId, 'c3' => $courierId, 'lat' => $point['lat'], 'lng' => $point['lng'], 'a' => is_numeric($accuracy) ? max(0, min(65535, (int)round((float)$accuracy))) : null]);
         if ($stmt->rowCount() === 0 && !$this->needed($courierId)) {
@@ -67,7 +67,7 @@ final class Tracking
 
     private function needed(int $courierId): bool
     {
-        $stmt = $this->db->prepare("SELECT EXISTS (SELECT 1 FROM orders WHERE courier_id = :c AND status = 'delivering') OR EXISTS (SELECT 1 FROM couriers WHERE id = :c2 AND status = 'approved' AND is_online = 1)");
+        $stmt = $this->db->prepare("SELECT EXISTS (SELECT 1 FROM orders WHERE courier_id = :c AND status = 'delivering') OR EXISTS (SELECT 1 FROM couriers WHERE id = :c2 AND status = 'approved' AND other_stores = 1 AND is_online = 1)");
         $stmt->execute(['c' => $courierId, 'c2' => $courierId]);
         return (bool)$stmt->fetchColumn();
     }
