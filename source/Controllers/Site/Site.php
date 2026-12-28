@@ -14,6 +14,7 @@ use Source\Orders\Checkout;
 use Source\Orders\CustomerOrders;
 use Source\Orders\OrderError;
 use Source\Orders\Status;
+use Source\Platform\Modules;
 use Source\Services\Accounts;
 use Source\Support\ValidationError;
 
@@ -343,7 +344,7 @@ final class Site extends Base
     /** Páginas de texto e formulários de interesse. */
     public function page(array $data): void
     {
-        $pages = ['sobre' => 'Sobre o Hunger', 'hunger-mais' => 'Hunger+', 'parceiros' => 'Venda pelo Hunger',
+        $pages = ['sobre' => 'Sobre o Hunger', 'hunger-mais' => 'Hunger+',
             'termos' => 'Termos de uso', 'privacidade' => 'Política de privacidade', 'ajuda' => 'Central de ajuda'];
         $slug = (string)($data['slug'] ?? '');
         isset($pages[$slug]) ? $this->render('page', ['title' => $pages[$slug], 'current' => $slug, 'slug' => $slug])
@@ -355,6 +356,16 @@ final class Site extends Base
     {
         $this->render('couriers', ['title' => 'Seja entregador', 'current' => 'entregadores', 'pitch' => true,
             'description' => 'Entregue pelo Hunger em Conselheiro Lafaiete, de moto, bike ou carro. A taxa de entrega é sua, sem comissão em cima dela.']);
+    }
+
+    /** Convite para lojas. Planos e taxas saem do CMS, para a página nunca prometer outro preço. */
+    public function partners(array $data): void
+    {
+        $plans = Connect::getInstance()->query('SELECT name, description, commission_percent, monthly_price, modules_json FROM plans WHERE active = 1 ORDER BY monthly_price, id')->fetchAll();
+        $this->render('partners', ['title' => 'Venda pelo Hunger', 'current' => 'parceiros', 'pitch' => true,
+            'description' => 'Venda pelo Hunger em Conselheiro Lafaiete. Veja os planos e faça a conta de quanto a sua loja recebe em cada pedido.',
+            'plans' => array_map(static fn(object $p): array => ['name' => $p->name, 'description' => (string)$p->description, 'rate' => cents($p->commission_percent),
+                'monthly' => cents($p->monthly_price), 'modules' => Modules::fromJson($p->modules_json)], $plans)]);
     }
 
     public function lead(array $data): void

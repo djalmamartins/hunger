@@ -237,6 +237,7 @@ switch (Surface::current()) {
         $route->post('/cadastro', 'Site:register');
         $route->post('/contato', 'Site:lead');
         $route->get('/entregadores', 'Site:couriers');
+        $route->get('/parceiros', 'Site:partners');
         $route->get('/{slug}', 'Site:page');
         break;
 }
