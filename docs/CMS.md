@@ -71,7 +71,8 @@ A loja pode entregar com gente dela, e o entregador usa o aplicativo de graça, 
 
 - A comissão é só sobre os produtos, já com o desconto (`Platform\Commission`). Taxa de entrega e balcão ficam de fora. Cupom de entrega grátis não reduz a base.
 - **Preço no cardápio:** ao digitar o preço de um produto ou adicional, a tela mostra quanto a loja recebe e sugere o preço que cobre a comissão: valor desejado ÷ (1 − comissão), arredondado para cima. Com 8%, R$ 30,00 pede R$ 32,61. É sugestão; a loja decide. Na promoção, mostra só quanto ela recebe.
-- **Taxa de entrega:** é do entregador do Hunger que levou o pedido, mesmo quando o cliente ganhou entrega grátis. Na entrega com a própria equipe, fica com a loja.
+- **Valores da entrega (por bairro):** a loja digita quanto paga ao entregador e quanto quer ganhar com a entrega. O cliente paga a soma (`delivery_areas.fee`; o ganho da loja fica em `store_gain`). O ganho começa em zero, porque a ideia do Hunger é o dinheiro ficar com quem entrega. Não há teto, e a loja não pode ganhar sem pagar o entregador. A comissão também não incide sobre esse ganho.
+- **Parte do entregador** (`orders.courier_fee`): fica gravada no pedido e é a base de tudo que ele recebe: ganhos, entrega não concluída e metade na volta do pedido. É dele mesmo quando o cliente ganhou entrega grátis; nesse caso a loja paga e não tem ganho. Na entrega com a própria equipe, a taxa fica com a loja.
 - **Financeiro da loja:** "O que fica para a loja" separa produtos, comissão e taxas dos entregadores, só de pedidos entregues. É conta para acompanhar: cobrança e repasse dependem do provedor de pagamento.
 
 ## Pix pelo aplicativo
@@ -84,10 +85,20 @@ Código em `Orders\PixCode` (monta o copia e cola) e `Orders\PixPayments` (tudo 
 - **Entrega:** o entregador vê "Já pago por Pix", não cobra e não informa recebimento. O código do cliente continua valendo.
 - **Devolução:** pedido pago e cancelado deve o valor inteiro ao cliente. A loja devolve pelo banco e marca "Já devolvi". Se o cliente disse que pagou e a loja não tinha confirmado, ela responde primeiro se caiu.
 - **Entrega não concluída:** falha da loja ou do entregador devolve tudo. Falha do cliente ou risco: a equipe decide no pedido, com motivo que o cliente lê, e pode rever uma negativa. Sem devolução, a loja paga a taxa do entregador com o dinheiro do pedido.
-- **Falha do cliente com devolução** (Djalma, 28/12/2026): volta o valor menos a taxa de entrega que o cliente pagou, e a loja paga o entregador com ela. Se a entrega era grátis, volta tudo e a loja paga o entregador. No risco, sem culpa definida, volta tudo e paga o Hunger. O valor fica em `order_payments.refund_amount`.
+- **Falha do cliente com devolução** (Djalma, 28/12/2026): volta o valor menos a taxa de entrega que o cliente pagou, e a loja paga o entregador com ela; o ganho da loja na entrega, quando houver, fica com ela. Se a entrega era grátis, volta tudo e a loja paga o entregador. No risco, sem culpa definida, volta tudo e paga o Hunger. O valor fica em `order_payments.refund_amount`.
 - **Culpa trocada depois de devolvido:** o valor já devolvido não muda. Se faltar a taxa de entrega para o cliente, a equipe acerta com a loja por fora.
 - **Contas:** o valor inteiro cai para a loja, então ela deve ao Hunger a comissão e a taxa do entregador. Aparece em Financeiro (painel) e em Negócio (CMS). Nada é cobrado sozinho. Pedido pago, não entregue e sem devolução não entra na comissão.
 - **Provedor no futuro:** grava o próprio código em `PixPayments::open()` e chama `confirm()` quando avisar que o dinheiro caiu. As telas continuam as mesmas.
+
+## Para onde vai o dinheiro de cada pedido
+
+`Platform\Commission::split` divide o total entre loja, entregador e Hunger. Aparece para o cliente (site e aplicativo), no painel e no CMS, desde a compra. Atende à [Portaria Senacon 61/2026](https://www.gov.br/mj/pt-br/assuntos/noticias/mjsp-publica-portaria-que-obriga-plataformas-de-transporte-e-delivery-a-detalhar-composicao-de-precos-ao-consumidor/Portaria061240326.pdf), art. 3º: preço total, parte da plataforma em valor bruto, do entregador e da loja. **Falta a conferência de um advogado.**
+
+- As partes somam sempre o total. A da loja é o que sobra e pode ficar negativa em pedido pequeno com entrega grátis.
+- Se a loja fica com parte da taxa de entrega, o quadro diz quanto.
+- A comissão fica gravada no pedido (`orders.commission`) com a condição do dia da compra. Financeiro e Negócio continuam usando a condição de hoje; depois de uma mudança de comissão, os números podem diferir.
+- Entrega feita pela própria loja: o quadro diz que ela paga o entregador, sem valor, porque o Hunger não conhece o combinado. Perguntar ao advogado se isso basta.
+- Pedido de balcão ou cancelado não tem quadro. Mensalidade não entra. Se um dia houver gorjeta, ela soma na parte do entregador.
 
 ## Ponto da loja
 

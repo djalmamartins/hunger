@@ -315,11 +315,17 @@ final class StoreAdmin extends TenantRepository
         if ($min < 5 || $max < $min || $max > 240) {
             throw new ValidationError('Confira o tempo de entrega (mínimo e máximo, em minutos).');
         }
-        $row = $this->scopeValues() + ['district' => $district, 'district_key' => Checkout::districtKey((string)$district), 'fee' => self::price($d, 'fee', 'Informe a taxa de entrega.'),
+        // A loja digita as duas partes; o que o cliente paga é a soma.
+        $pay = cents(self::price($d, 'courier_pay', 'Informe quanto você paga ao entregador.'));
+        $gain = cents(self::price($d, 'store_gain', 'Confira quanto você quer ganhar com a entrega.', true) ?? 0);
+        if ($pay === 0 && $gain > 0) {
+            throw new ValidationError('Informe quanto você paga ao entregador. Só a loja ganhar com a entrega não é possível.');
+        }
+        $row = $this->scopeValues() + ['district' => $district, 'district_key' => Checkout::districtKey((string)$district), 'fee' => decimal($pay + $gain), 'store_gain' => decimal($gain),
             'free_over' => self::price($d, 'free_over', 'Confira o valor do frete grátis.', true), 'eta_min' => $min, 'eta_max' => $max];
-        $this->db()->prepare('INSERT INTO delivery_areas (tenant_id, store_id, district, district_key, fee, free_over, eta_min, eta_max) VALUES (:tenant_id, :store_id, :district, :district_key, :fee, :free_over, :eta_min, :eta_max)
-            ON DUPLICATE KEY UPDATE district = VALUES(district), fee = VALUES(fee), free_over = VALUES(free_over), eta_min = VALUES(eta_min), eta_max = VALUES(eta_max), active = 1')->execute($row);
-        Audit::record('update', 'delivery_areas', TenantContext::storeId(), null, ['district' => $district, 'fee' => $row['fee']]);
+        $this->db()->prepare('INSERT INTO delivery_areas (tenant_id, store_id, district, district_key, fee, store_gain, free_over, eta_min, eta_max) VALUES (:tenant_id, :store_id, :district, :district_key, :fee, :store_gain, :free_over, :eta_min, :eta_max)
+            ON DUPLICATE KEY UPDATE district = VALUES(district), fee = VALUES(fee), store_gain = VALUES(store_gain), free_over = VALUES(free_over), eta_min = VALUES(eta_min), eta_max = VALUES(eta_max), active = 1')->execute($row);
+        Audit::record('update', 'delivery_areas', TenantContext::storeId(), null, ['district' => $district, 'fee' => $row['fee'], 'store_gain' => $row['store_gain']]);
     }
 
     public function toggleArea(int $id): void

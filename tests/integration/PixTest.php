@@ -265,7 +265,8 @@ final class PixTest extends TestCase
     public function testFreeDeliveryHasNoFeeToKeep(): void
     {
         $uuid = $this->noShow();
-        $this->db->exec('UPDATE orders SET delivery_fee = 0, total = 25');
+        // Cupom de entrega grátis: a taxa continua no pedido, com desconto do mesmo valor.
+        $this->db->exec('UPDATE orders SET free_delivery = 1, discount = delivery_fee, total = 25');
         $this->db->exec('UPDATE order_payments SET amount = 25');
         $this->pix()->decide($this->find($uuid), true, 'O interfone estava quebrado.', 1);
         self::assertSame(['25.00', 'store'], [$this->find($uuid)->pix->refund_amount, $this->issue($uuid)->paid_by]);

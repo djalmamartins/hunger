@@ -33,12 +33,15 @@ export type Pix = {
   state: 'waiting' | 'checking' | 'paid' | 'lapsed' | 'check' | 'not_found' | 'review' | 'due' | 'done' | 'denied';
   message: string; amount: number; receiver: string; code: string | null; expires_at: string; can_claim: boolean;
 };
+/** Para onde vai o que o cliente paga. `cents` é nulo quando a loja entrega com gente dela e combina o pagamento. */
+export type SplitLine = { label: string; cents: number | null; note: string | null };
 export type Order = {
   id: string; number: number; status: Status; label: string; type: 'delivery' | 'pickup' | 'counter'; steps: Partial<Record<Status, string>>;
   store: { slug: string; name: string; logo: string | null; phone: string | null };
   items: { name: string; options: string | null; quantity: number; total: number; image: string | null }[];
   subtotal: number; fee: number; discount: number; total: number; payment: string; change_for: number | null; notes: string | null; cancel_reason: string | null;
   eta: [string, string]; address: Omit<Address, 'id' | 'label' | 'zipcode' | 'point' | 'at_door'> | null; tracking: Tracking | null; delivery_code: string | null; courier: string | null; rating: number | null; can_cancel: boolean; can_review: boolean;
+  split?: SplitLine[];
   at_door?: boolean; arrival?: Arrival | null;
   /** O entregador foi até lá e a entrega não se concluiu; o `status` é "cancelled". */
   failed?: boolean;

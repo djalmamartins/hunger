@@ -9,6 +9,7 @@ use Source\Catalog\Stores;
 use Source\Core\Connect;
 use Source\Delivery\Issues;
 use Source\Delivery\Tracking;
+use Source\Platform\Commission;
 use Source\Platform\Modules;
 
 /**
@@ -32,7 +33,7 @@ final class Checkout
     /**
      * Calcula o pedido sem gravar. Valores em centavos.
      * @param list<array{id?:mixed,qty?:mixed,options?:mixed}> $items
-     * @return array{items:list<array>,subtotal:int,fee:int,courier_fee:int,discount:int,total:int,coupon_id:?int,eta_min:int,eta_max:int}
+     * @return array{items:list<array>,subtotal:int,fee:int,courier_fee:int,discount:int,total:int,commission:int,free_delivery:bool,coupon_id:?int,eta_min:int,eta_max:int}
      */
     public function quote(object $store, array $items, string $type, string $district = '', string $coupon = '', bool $lock = false): array
     {
@@ -91,8 +92,9 @@ final class Checkout
             if (!$area) {
                 throw new OrderError('Esta loja ainda não entrega em ' . mb_substr(trim($district), 0, 60) . '.');
             }
-            $courierFee = cents($area->fee);
-            $fee = $area->free_over !== null && $subtotal >= cents($area->free_over) ? 0 : $courierFee;
+            // A taxa é a soma do que a loja paga ao entregador com o que ela quer ganhar. Entrega grátis não tira nada dele.
+            $courierFee = cents($area->fee) - cents($area->store_gain);
+            $fee = $area->free_over !== null && $subtotal >= cents($area->free_over) ? 0 : cents($area->fee);
             [$etaMin, $etaMax] = [(int)$area->eta_min, (int)$area->eta_max];
         }
         if ($type !== 'counter' && $subtotal < cents($store->min_order)) {
@@ -102,12 +104,14 @@ final class Checkout
         if (trim($coupon) !== '' && !in_array('cupons', $modules, true)) {
             throw new OrderError('Esta loja não aceita cupons.');
         }
-        [$couponId, $discount] = trim($coupon) === '' ? [null, 0] : $this->coupon((int)$store->id, $coupon, $subtotal, $fee, $lock);
+        [$couponId, $discount, $shipping] = trim($coupon) === '' ? [null, 0, false] : $this->coupon((int)$store->id, $coupon, $subtotal, $fee, $lock);
+        $base = $type === 'counter' ? 0 : $subtotal - ($shipping ? 0 : $discount);
         return ['items' => $lines, 'subtotal' => $subtotal, 'fee' => $fee, 'courier_fee' => $courierFee, 'discount' => $discount,
-            'total' => $subtotal + $fee - $discount, 'coupon_id' => $couponId, 'eta_min' => $etaMin, 'eta_max' => $etaMax];
+            'total' => $subtotal + $fee - $discount, 'commission' => Commission::of($base, Commission::rate($this->db, (int)$store->tenant_id)),
+            'free_delivery' => $courierFee > 0 && ($fee === 0 || $shipping), 'coupon_id' => $couponId, 'eta_min' => $etaMin, 'eta_max' => $etaMax];
     }
 
-    /** @return array{0:int,1:int} id e desconto em centavos */
+    /** @return array{0:int,1:int,2:bool} id, desconto em centavos e se o desconto é da entrega */
     private function coupon(int $storeId, string $code, int $subtotal, int $fee, bool $lock): array
     {
         $stmt = $this->db->prepare('SELECT * FROM coupons WHERE store_id = :s AND code = :c AND active = 1 AND (expires_on IS NULL OR expires_on >= CURDATE())' . ($lock ? ' FOR UPDATE' : ''));
@@ -131,7 +135,7 @@ final class Checkout
             'shipping' => $fee,
             default => cents($coupon->value),
         };
-        return [(int)$coupon->id, min($discount, $coupon->type === 'shipping' ? $fee : $subtotal)];
+        return [(int)$coupon->id, min($discount, $coupon->type === 'shipping' ? $fee : $subtotal), $coupon->type === 'shipping'];
     }
 
     /**
@@ -196,14 +200,14 @@ final class Checkout
             $point = $delivery ? Tracking::point($input['lat'] ?? null, $input['lng'] ?? null) : null;
             $row = [
                 'uuid' => $uuid, 'tenant_id' => $store->tenant_id, 'store_id' => $store->id, 'number' => $number, 'request_key' => $key, 'user_id' => $userId,
-                'type' => $type, 'channel' => $channel, 'customer_name' => $name, 'customer_phone' => $phone !== '' ? $phone : null,
+                'type' => $type, 'courier_pool' => $delivery && $this->ownTeam((int)$store->id) ? 'store' : 'hunger', 'channel' => $channel, 'customer_name' => $name, 'customer_phone' => $phone !== '' ? $phone : null,
                 'street' => $delivery ? $text('street', 160) : null, 'address_number' => $delivery ? $text('address_number', 20) : null,
                 'complement' => $delivery ? $text('complement', 80) : null, 'district' => $delivery ? $text('district', 80) : null,
                 'city' => $delivery ? $store->city : null, 'state' => $delivery ? $store->state : null,
                 'zipcode' => $delivery && strlen(digits($input['zipcode'] ?? '')) === 8 ? digits($input['zipcode']) : null,
                 'lat' => $point['lat'] ?? null, 'lng' => $point['lng'] ?? null, 'at_door' => (int)($delivery && !empty($input['at_door'])),
                 'subtotal' => decimal($q['subtotal']), 'delivery_fee' => decimal($q['fee']), 'courier_fee' => decimal($q['courier_fee']),
-                'discount' => decimal($q['discount']), 'total' => decimal($q['total']), 'coupon_id' => $q['coupon_id'],
+                'discount' => decimal($q['discount']), 'total' => decimal($q['total']), 'commission' => decimal($q['commission']), 'free_delivery' => (int)$q['free_delivery'], 'coupon_id' => $q['coupon_id'],
                 'payment_method' => $payment, 'change_for' => $change !== null ? decimal($change) : null, 'notes' => $text('notes', 255),
                 'eta_min' => $q['eta_min'], 'eta_max' => $q['eta_max'],
             ];
@@ -230,6 +234,14 @@ final class Checkout
             }
             throw $error;
         }
+    }
+
+    /** A loja que entrega com a própria equipe já nasce como quem leva; ao ficar pronto, o pedido ainda pode passar para o Hunger. */
+    private function ownTeam(int $storeId): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM stores s WHERE s.id = :s AND s.own_delivery = 1 AND EXISTS (SELECT 1 FROM store_couriers m WHERE m.store_id = s.id)');
+        $stmt->execute(['s' => $storeId]);
+        return (bool)$stmt->fetchColumn();
     }
 
     private function findByKey(int $storeId, string $key, ?int $userId): ?string

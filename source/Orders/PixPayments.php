@@ -175,7 +175,7 @@ final class PixPayments
     private function settle(int $orderId): void
     {
         $this->db->prepare("UPDATE order_payments p JOIN orders o ON o.id = p.order_id LEFT JOIN delivery_issues i ON i.order_id = p.order_id AND i.status = 'failed'
-            SET p.refund_amount = p.amount - IF(i.fault = 'customer', o.delivery_fee, 0) WHERE p.order_id = :o AND p.paid_at IS NOT NULL AND p.refund IN ('review','due','denied')")->execute(['o' => $orderId]);
+            SET p.refund_amount = p.amount - IF(i.fault = 'customer' AND o.free_delivery = 0, o.delivery_fee, 0) WHERE p.order_id = :o AND p.paid_at IS NOT NULL AND p.refund IN ('review','due','denied')")->execute(['o' => $orderId]);
         $this->db->prepare("UPDATE delivery_issues i JOIN order_payments p ON p.order_id = i.order_id SET i.paid_by = IF(i.fault IS NULL AND p.refund IN ('due','done'), 'hunger', 'store')
             WHERE i.order_id = :o AND i.status = 'failed' AND i.paid_by IS NOT NULL AND p.paid_at IS NOT NULL AND (i.fault IS NULL OR i.fault = 'customer')")->execute(['o' => $orderId]);
     }
