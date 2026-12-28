@@ -56,7 +56,7 @@ final class Membership
     }
 
     /** Sai da equipe, por vontade dele ou da loja. Com pedido da loja em mãos, só depois de terminar. */
-    public function leave(int $storeId, int $courierId): void
+    public function leave(int $storeId, int $courierId, bool $himself = false): void
     {
         $this->db->beginTransaction();
         try {
@@ -65,7 +65,7 @@ final class Membership
             $busy = $this->db->prepare("SELECT 1 FROM orders WHERE store_id = :s AND courier_id = :c AND courier_pool = 'store' AND status IN ('ready','delivering') LIMIT 1");
             $busy->execute(['s' => $storeId, 'c' => $courierId]);
             if ($busy->fetchColumn()) {
-                throw new ValidationError('Há pedido desta loja com este entregador. Termine a entrega antes.');
+                throw new ValidationError($himself ? 'Você ainda tem um pedido desta loja. Termine a entrega antes de sair.' : 'Há pedido desta loja com este entregador. Termine a entrega antes.');
             }
             $stmt = $this->db->prepare('DELETE FROM store_couriers WHERE store_id = :s AND courier_id = :c');
             $stmt->execute(['s' => $storeId, 'c' => $courierId]);

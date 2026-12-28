@@ -30,8 +30,10 @@ final class Courier extends Endpoint
         $c = $signup->courier();
         $desk = CourierDesk::forUser($user->id);
         $teams = array_map(static fn(object $s): array => ['id' => $s->uuid, 'name' => $s->name, 'logo' => $s->logo ? asset($s->logo) : null, 'city' => $s->city], $desk?->teams() ?? []);
+        // Quem só entrou na equipe de uma loja tem registro, mas ainda não começou a inscrição.
+        $status = $c === null || ($c->status === 'draft' && $c->document === null) ? 'none' : $c->status;
         $labels = static fn(array $m): array => array_map(static fn(string $k, string $v): array => ['key' => $k, 'label' => $v], array_keys($m), $m);
-        return ['name' => $user->name, 'status' => $c->status ?? 'none', 'online' => (bool)($c->is_online ?? 0), 'note' => $c->review_note ?? null, 'can_work' => (bool)$desk?->canWork(), 'teams' => $teams, 'other_stores' => (bool)($c->other_stores ?? 1), 'cities' => $signup->cities(),
+        return ['name' => $user->name, 'status' => $status, 'online' => (bool)($c->is_online ?? 0), 'note' => $c->review_note ?? null, 'can_work' => (bool)$desk?->canWork(), 'teams' => $teams, 'other_stores' => (bool)($c->other_stores ?? 1), 'cities' => $signup->cities(),
             'signup' => ['vehicle' => $c->vehicle ?? 'moto', 'city' => $c->city ?? null, 'document' => $c->document ?? null, 'birth_date' => $c->birth_date ?? null, 'plate' => $c->plate ?? null,
                 'license_number' => $c->license_number ?? null, 'license_expires_on' => $c->license_expires_on ?? null, 'pix_key' => $c->pix_key ?? null],
             'documents' => $c ? array_keys($signup->documents((int)$c->id)) : [], 'missing' => $labels($signup->missing($c)), 'applied_at' => self::at($c->applied_at ?? null)];
@@ -108,7 +110,7 @@ final class Courier extends Endpoint
             $desk = $this->desk();
             foreach ($desk->teams() as $store) {
                 if ($store->uuid === (string)$data['id']) {
-                    (new Membership(Connect::getInstance()))->leave((int)$store->id, (int)$desk->courier->id);
+                    (new Membership(Connect::getInstance()))->leave((int)$store->id, (int)$desk->courier->id, true);
                     return self::profile($this->user());
                 }
             }

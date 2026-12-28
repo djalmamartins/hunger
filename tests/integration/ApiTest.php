@@ -15,6 +15,7 @@ use Source\Controllers\Api\V1\Endpoint;
 use Source\Core\Connect;
 use Source\Delivery\CourierSignup;
 use Source\Delivery\Directions;
+use Source\Delivery\Membership;
 use Source\Models\User;
 use Source\Orders\Handoff;
 use Source\Services\SessionRevocation;
@@ -269,6 +270,21 @@ final class ApiTest extends TestCase
         self::assertSame(422, $this->call(Courier::class, 'directions', ['to' => 'x'] + $ask)[0]);
         Directions::$fetch = static fn(): ?string => null;
         self::assertSame([503, 'directions_unavailable'], [($r = $this->call(Courier::class, 'directions', $ask))[0], $r[1]['error']['code']]);
+    }
+
+    public function testJoiningAStoreTeamDoesNotStartTheHungerSignup(): void
+    {
+        $this->register();
+        $db = Connect::getInstance();
+        $db->exec("INSERT INTO store_courier_invites (tenant_id, store_id, name, code_hash, expires_at) SELECT tenant_id, id, 'Zé', '" . Membership::hash('ABCD-2345') . "', NOW() + INTERVAL 1 DAY FROM stores WHERE id = 1");
+        [$status, $r] = $this->call(Courier::class, 'join', ['code' => 'abcd2345']);
+        self::assertSame(200, $status, json_encode($r));
+        $profile = $r['data']['profile'];
+        self::assertSame(['none', true, 1], [$profile['status'], $profile['can_work'], count($profile['teams'])]);
+        self::assertSame(422, $this->call(Courier::class, 'join', ['code' => 'abcd2345'])[0]);
+        [$status, $r] = $this->call(Courier::class, 'leave', [], ['id' => $profile['teams'][0]['id']]);
+        self::assertSame([200, 'none', false], [$status, $r['data']['status'], $r['data']['can_work']]);
+        $db->exec('DELETE FROM store_courier_invites');
     }
 
     private function photo(): array
