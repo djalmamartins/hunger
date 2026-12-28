@@ -2,9 +2,10 @@ import { dayAndTime, Empty, Header, Loaded, money, Notice, Photo, Row, Screen, T
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { earned, goodsText } from '@/issue';
 import type { Ride } from '@/types';
 
-/** Entrega concluída: o código que o cliente falou e como ele pagou. */
+/** Entrega concluída: o código que o cliente falou e como ele pagou. Na não concluída, o motivo. */
 export default function ReceiptScreen() {
   const router = useRouter();
   const { ride: id } = useLocalSearchParams<{ ride: string }>();
@@ -19,14 +20,17 @@ export default function ReceiptScreen() {
 
 function Details({ ride }: { ride: Ride }) {
   const theme = useTheme();
-  const { receipt } = ride;
+  const { receipt, result } = ride;
+  const gain = earned(ride);
+  const when = ride.completed_at ? `: ${dayAndTime(ride.completed_at)}` : '';
+  const goods = result && goodsText(ride.store.name, result);
   return (
     <>
       <View style={{ flexDirection: 'row', gap: 13, alignItems: 'center' }}>
         <Photo url={ride.store.logo} size={60} />
         <View style={{ flex: 1 }}>
           <Text size={17} weight="semibold">{ride.store.name}</Text>
-          <Text size={13} soft>{ride.completed_at ? `Entregue: ${dayAndTime(ride.completed_at)}` : 'Entregue'}</Text>
+          <Text size={13} soft>{result ? 'Não concluída' : 'Entregue'}{when}</Text>
           <Text size={13} soft>{ride.customer.name}</Text>
         </View>
       </View>
@@ -38,17 +42,19 @@ function Details({ ride }: { ride: Ride }) {
               <Text size={34} weight="bold" style={{ letterSpacing: 8, marginRight: -8 }}>{receipt.code}</Text>
             </View>
           ) : receipt.released ? (
-            <Notice text="Liberada sem código. A loja ou a equipe Hunger concluiu esta entrega sem o código do cliente." />
+            <Notice title="Liberada sem código" text="A loja ou a equipe Hunger concluiu esta entrega sem o código do cliente." />
           ) : (
-            <Notice text="Código não guardado. Esta entrega é de antes de o aplicativo guardar o código." />
+            <Notice title="Código não guardado" text="Esta entrega é de antes de o aplicativo guardar o código." />
           )}
           <View>
             <Row label="Forma de pagamento" value={receipt.payment ?? 'Não registrada'} />
             <Row label="Valor do pedido" value={money(receipt.total)} />
-            <Row label="Seu ganho" value={ride.earning === null ? 'Combinado com a loja' : money(ride.earning)} />
           </View>
         </>
       ) : null}
+      {result ? <Notice title={result.label} text="A entrega terminou sem o cliente receber o pedido." /> : null}
+      {goods ? <Notice {...goods} /> : null}
+      <Row label="Seu ganho" value={gain === null ? 'Combinado com a loja' : money(gain)} />
       <View style={{ gap: 6 }}>
         <Text weight="semibold">Itens</Text>
         {ride.items.map((i, n) => <Text key={n} soft>{i.quantity}x {i.name}{i.options ? ` (${i.options})` : ''}</Text>)}

@@ -181,7 +181,7 @@ function Closed({ ride, unsafe, result, busy, error, run }: Part & { unsafe: boo
       footer={
         <>
           <Notice kind="error" text={error} />
-          {result.goods === 'return' ? <Button label="Ver caminho até a loja" icon="map" onPress={() => router.replace({ pathname: '/navigate', params: { ride: ride.id } })} /> : null}
+          {result.goods === 'return' ? <Button label="Ver caminho até a loja" icon="map" onPress={() => router.dismissTo({ pathname: '/navigate', params: { ride: ride.id } })} /> : null}
           <SupportButton />
           {result.goods === 'discard' ? (
             <Button label="Entendi" busy={busy} onPress={() => run(async () => {
