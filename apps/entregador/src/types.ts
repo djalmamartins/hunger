@@ -26,6 +26,8 @@ export type Ride = {
   /** O entregador fala este código na loja, que libera o pedido. Só entre o aceite e a retirada. */
   pickup_code: string | null;
   charge: { total: number; payment: string; payment_method: PaymentMethod; change_for: number | null } | null; notes: string | null; completed_at: string | null;
+  /** Só na entrega concluída. `code` nulo sem `released`: entrega de antes de o código ser guardado. */
+  receipt?: { code: string | null; released: boolean; total: number; payment: string | null } | null;
 };
 export type Earnings = { today: number; today_cents: number; total: number; week: { day: string; cents: number; n: number }[] };
 export type Desk = { online: boolean; available: Ride[]; mine: Ride[]; earnings: Earnings };
