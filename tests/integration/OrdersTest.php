@@ -157,18 +157,26 @@ final class OrdersTest extends TestCase
         };
         self::assertSame('store_release', $refused(fn() => $one->advance($uuid, $pickup)), 'quem libera a retirada é a loja');
         self::assertSame('code_required', $refused(fn() => $orders->move($uuid, 'delivering', 1)), 'nem a loja pula o código');
-        self::assertSame('wrong_code', $refused(fn() => $orders->handoff($uuid, 1, self::other($pickup))));
-        self::assertObjectNotHasProperty('pickup_code', $orders->find($uuid), 'a loja não vê o código');
+        self::assertSame([$uuid => $pickup], $orders->codes($orders->board()), 'a loja vê o mesmo número que o entregador fala');
+        self::assertSame('code_changed', $refused(fn() => $orders->handoff($uuid, 1, self::other($pickup))), 'tela antiga não libera');
         self::assertNull((new CustomerOrders(6))->find($uuid)->delivery_code, 'o do cliente só aparece quando sai para entrega');
         self::assertSame('delivering', $orders->handoff($uuid, 1, $pickup));
 
         $code = (new CustomerOrders(6))->find($uuid)->delivery_code;
         self::assertMatchesRegularExpression('/^\d{4}$/', $code);
         self::assertNull($one->mine()[0]->pickup_code);
+        self::assertSame([], $orders->codes($orders->board()), 'a loja não vê o código da casa do cliente');
+        self::assertSame('code_required', $refused(fn() => $orders->handoff($uuid, 1, $code)), 'nem conclui a entrega por ele');
         self::assertObjectNotHasProperty('customer_code', $one->mine()[0]);
         self::assertSame('code_required', $refused(fn() => $orders->move($uuid, 'completed', 1)));
         self::assertSame('invalid', $refused(fn() => $one->advance($uuid, $code, 'cheque')));
         self::assertSame('delivering', $this->row($uuid)->status);
+        $said = [];
+        for ($i = 0; $i < 6; $i++) {
+            $said[] = $refused(fn() => $one->advance($uuid, $i < 5 ? self::other($code) : $code, 'cash'));
+        }
+        self::assertSame(['wrong_code', 'wrong_code', 'wrong_code', 'wrong_code', 'code_locked', 'code_locked'], $said, 'bloqueado, nem o certo passa');
+        Connect::getInstance()->exec('UPDATE order_codes SET customer_tries = 0');
         self::assertSame('completed', $one->advance($uuid, $code, 'cash'));
         self::assertSame('cash', $this->row($uuid)->received_method);
         self::assertSame(0, (int)Connect::getInstance()->query('SELECT COUNT(*) FROM order_codes')->fetchColumn(), 'os códigos somem no fim');
@@ -181,7 +189,7 @@ final class OrdersTest extends TestCase
         return $code === '0000' ? '0001' : '0000';
     }
 
-    public function testCustomerPickupUsesACodeThatLocksAndTheStoreCanReleaseWithAReason(): void
+    public function testStoreComparesTheCustomerPickupCodeAndCanReleaseWithAReason(): void
     {
         $uuid = (new Checkout())->place($this->store(), $this->input(['type' => 'pickup']), 6);
         $this->actAs(1);
@@ -190,15 +198,17 @@ final class OrdersTest extends TestCase
             $orders->move($uuid, $to, 1);
         }
         $code = (new CustomerOrders(6))->find($uuid)->delivery_code;
-        $said = [];
-        for ($i = 0; $i < 6; $i++) {
-            try {
-                $orders->handoff($uuid, 1, $i < 5 ? self::other($code) : $code);
-            } catch (OrderError $e) {
-                $said[] = $e->slug;
-            }
+        self::assertSame([$uuid => $code], $orders->codes($orders->board()));
+        $orders->handoff($uuid, 1, $code, '', 'card');
+        self::assertSame(['completed', 'card'], [$this->row($uuid)->status, $this->row($uuid)->received_method]);
+        self::assertSame('Código conferido pela loja', $orders->find($uuid)->events[4]->note);
+
+        TenantContext::reset();
+        $uuid = (new Checkout())->place($this->store(), $this->input(['type' => 'pickup']), 6);
+        $this->actAs(1);
+        foreach (['confirmed', 'preparing', 'ready'] as $to) {
+            $orders->move($uuid, $to, 1);
         }
-        self::assertSame(['wrong_code', 'wrong_code', 'wrong_code', 'wrong_code', 'code_locked', 'code_locked'], $said, 'bloqueado, nem o certo passa');
         self::assertSame('completed', $orders->handoff($uuid, 1, '', 'Cliente sem celular, mostrou o documento', 'card'));
         $last = $orders->find($uuid)->events[4];
         self::assertSame(['Sem código: Cliente sem celular, mostrou o documento', 1], [$last->note, (int)$last->user_id]);
