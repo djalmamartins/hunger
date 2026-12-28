@@ -71,6 +71,9 @@ export function DeliveryActions({ ride, onDone }: { ride: Ride; onDone: () => vo
   );
 }
 
+/** Na não concluída, o ganho dela e o da volta, depois que a loja confirma que recebeu. */
+export const earned = (r: Ride) => (r.result ? (r.result.earning === null ? null : r.result.earning + (r.result.goods === 'returned' ? (r.result.return_fee ?? 0) : 0)) : r.earning);
+
 export function SupportButton() {
   const phone = useDesk().desk?.support_phone;
   return phone ? <Button label="Falar com a equipe Hunger" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${phone}`)} /> : null;

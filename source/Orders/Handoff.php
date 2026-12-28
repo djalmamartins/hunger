@@ -13,6 +13,8 @@ use PDO;
  */
 final class Handoff
 {
+    /** Começo da nota no histórico quando o pedido passou sem código. */
+    public const RELEASED = 'Sem código: ';
     public const PICKUP = 'pickup';
     public const CUSTOMER = 'customer';
     private const TRIES = 5;
@@ -35,10 +37,10 @@ final class Handoff
         };
     }
 
-    /** Próxima passagem de um pedido em aberto, ou nulo. */
+    /** Próxima passagem de um pedido em aberto, ou nulo. Depois da entrega não há código: ele é apagado, e pedir de novo criaria outro número. */
     public static function next(object $order): ?string
     {
-        return self::required($order, self::target($order));
+        return in_array($order->status, [Status::READY, Status::DELIVERING], true) ? self::required($order, self::target($order)) : null;
     }
 
     private static function target(object $order): string
@@ -96,6 +98,7 @@ final class Handoff
                 return $this->refuse('Código bloqueado depois de ' . self::TRIES . ' erros. A loja ou a equipe Hunger pode liberar sem código, contando o motivo.', 'code_locked');
             }
             $this->pass($current, $to, $userId, 'Com código', $received);
+            $this->db->prepare('UPDATE orders SET used_code = :c WHERE id = :id')->execute(['c' => $codes->{$kind . '_code'}, 'id' => $current->id]);
             return $to;
         });
     }
@@ -108,7 +111,7 @@ final class Handoff
             throw new OrderError('Conte por que o pedido foi liberado sem o código.');
         }
         return $this->locked($order, function (object $current, string $kind, string $to) use ($reason, $userId, $received): string {
-            $this->pass($current, $to, $userId, 'Sem código: ' . $reason, $received);
+            $this->pass($current, $to, $userId, self::RELEASED . $reason, $received);
             return $to;
         });
     }

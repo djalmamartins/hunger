@@ -40,6 +40,8 @@ export type Ride = {
   at_door?: boolean; arrived_at?: string | null; customer_coming_at?: string | null; issue_reasons?: (Reason & { danger: boolean })[]; issue?: Issue | null; result?: Result | null;
   /** Só nas concluídas: motivos para 1 ou 2 estrelas, ou nulo quando não dá mais para avaliar. */
   rate?: { reasons: Reason[] } | null;
+  /** Só na entrega concluída. `code` nulo sem `released`: entrega de antes de o código ser guardado. */
+  receipt?: { code: string | null; released: boolean; total: number; payment: string | null } | null;
 };
 export type Earnings = { today: number; today_cents: number; total: number; week: { day: string; cents: number; n: number }[] };
 export type Desk = { online: boolean; available: Ride[]; mine: Ride[]; closed?: Ride[]; earnings: Earnings; support_phone?: string | null };

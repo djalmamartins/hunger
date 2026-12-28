@@ -7,7 +7,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { roams, useCourier } from '@/courier';
 import { useDesk } from '@/desk';
 import { MoreRides } from '@/more-rides';
-import { ClosedCard } from '@/issue';
+import { ClosedCard, earned } from '@/issue';
 import { RideCard } from '@/ride-card';
 import { SharingCard } from '@/sharing';
 import type { Ride } from '@/types';
@@ -125,9 +125,6 @@ function TabRow({ tab, onChange, counts }: { tab: Tab; onChange: (t: Tab) => voi
   );
 }
 
-/** Na não concluída, o ganho dela e o da volta, depois que a loja confirma que recebeu. */
-const earned = (r: Ride) => (r.result ? (r.result.earning === null ? null : r.result.earning + (r.result.goods === 'returned' ? (r.result.return_fee ?? 0) : 0)) : r.earning);
-
 function Done() {
   const theme = useTheme();
   const router = useRouter();
@@ -138,7 +135,7 @@ function Done() {
         list.length ? (
           list.map((r) => (
             <View key={r.id} style={{ backgroundColor: theme.surface, borderRadius: 16, padding: 12, gap: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Ver a entrega ${r.number}, ${r.store.name}`} onPress={() => router.push({ pathname: '/receipt', params: { ride: r.id } })} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', opacity: pressed ? 0.6 : 1 })}>
                 <Photo url={r.store.logo} size={50} />
                 <View style={{ flex: 1 }}>
                   <Text weight="semibold" numberOfLines={1}>{r.store.name}</Text>
@@ -147,7 +144,8 @@ function Done() {
                   {r.result ? <Text size={12.5} weight="medium">Não concluída: {r.result.label}</Text> : null}
                 </View>
                 {earned(r) === null ? <Text size={12.5} soft>Da sua loja</Text> : <Text size={15} weight="bold">{money(earned(r)!)}</Text>}
-              </View>
+                <Icon name="right" size={18} color={theme.textSoft} />
+              </Pressable>
               {r.rate ? <Button label="Avaliar esta entrega" icon="star" kind="quiet" onPress={() => router.push({ pathname: '/rate', params: { ride: r.id } })} /> : null}
             </View>
           ))
