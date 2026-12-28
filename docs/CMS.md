@@ -71,7 +71,8 @@ A loja pode entregar com gente dela, e o entregador usa o aplicativo de graça, 
 
 - A comissão é só sobre os produtos, já com o desconto (`Platform\Commission`). Taxa de entrega e balcão ficam de fora. Cupom de entrega grátis não reduz a base.
 - **Preço no cardápio:** ao digitar o preço de um produto ou adicional, a tela mostra quanto a loja recebe e sugere o preço que cobre a comissão: valor desejado ÷ (1 − comissão), arredondado para cima. Com 8%, R$ 30,00 pede R$ 32,61. É sugestão; a loja decide. Na promoção, mostra só quanto ela recebe.
-- **Taxa de entrega:** é do entregador do Hunger que levou o pedido, mesmo quando o cliente ganhou entrega grátis. Na entrega com a própria equipe, fica com a loja.
+- **Valores da entrega (por bairro):** a loja digita quanto paga ao entregador e quanto quer ganhar com a entrega. O cliente paga a soma (`delivery_areas.fee`; o ganho da loja fica em `store_gain`). O ganho começa em zero, porque a ideia do Hunger é o dinheiro ficar com quem entrega. Não há teto, e a loja não pode ganhar sem pagar o entregador. A comissão também não incide sobre esse ganho.
+- **Parte do entregador** (`orders.courier_fee`): fica gravada no pedido e é a base de tudo que ele recebe: ganhos, entrega não concluída e metade na volta do pedido. É dele mesmo quando o cliente ganhou entrega grátis; nesse caso a loja paga e não tem ganho. Na entrega com a própria equipe, a taxa fica com a loja.
 - **Financeiro da loja:** "O que fica para a loja" separa produtos, comissão e taxas dos entregadores, só de pedidos entregues. É conta para acompanhar: cobrança e repasse dependem do provedor de pagamento.
 
 ## Escolhas do produto
@@ -85,6 +86,16 @@ Tamanho, sabores e adicionais são grupos do produto (`Catalog\Choices`; tabelas
 - **Em falta:** desmarque "À venda" na opção. O grupo obrigatório precisa ter opções à venda suficientes.
 - **Cozinha:** `order_items.options_text` guarda um grupo por linha ("Sabores: 1/2 Calabresa + 1/2 Margherita"). É o texto do dia do pedido: mudar o cardápio não muda pedido antigo.
 - **Ids:** salvar o produto mantém o id das opções que continuam, para não quebrar carrinhos já montados.
+
+## Para onde vai o dinheiro de cada pedido
+
+`Platform\Commission::split` divide o total entre loja, entregador e Hunger. Aparece para o cliente (site e aplicativo), no painel e no CMS, desde a compra. Atende à [Portaria Senacon 61/2026](https://www.gov.br/mj/pt-br/assuntos/noticias/mjsp-publica-portaria-que-obriga-plataformas-de-transporte-e-delivery-a-detalhar-composicao-de-precos-ao-consumidor/Portaria061240326.pdf), art. 3º: preço total, parte da plataforma em valor bruto, do entregador e da loja. **Falta a conferência de um advogado.**
+
+- As partes somam sempre o total. A da loja é o que sobra e pode ficar negativa em pedido pequeno com entrega grátis.
+- Se a loja fica com parte da taxa de entrega, o quadro diz quanto.
+- A comissão fica gravada no pedido (`orders.commission`) com a condição do dia da compra. Financeiro e Negócio continuam usando a condição de hoje; depois de uma mudança de comissão, os números podem diferir.
+- Entrega feita pela própria loja: o quadro diz que ela paga o entregador, sem valor, porque o Hunger não conhece o combinado. Perguntar ao advogado se isso basta.
+- Pedido de balcão ou cancelado não tem quadro. Mensalidade não entra. Se um dia houver gorjeta, ela soma na parte do entregador.
 
 ## Ponto da loja
 

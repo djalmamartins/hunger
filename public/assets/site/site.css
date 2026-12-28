@@ -167,3 +167,4 @@ fieldset{border:0;margin:0;min-width:0}.panels fieldset{border:1px solid var(--l
 .tabs{display:flex;position:fixed;inset:auto 0 0;z-index:9;background:#fff;border-top:1px solid var(--line);padding:7px 0 max(7px,env(safe-area-inset-bottom))}.tabs a{flex:1;display:grid;justify-items:center;font-size:11.500px;gap:2px;color:var(--muted)}.tabs a[aria-current]{color:var(--ink);font-weight:600}.tabs a[aria-current] .ic{color:var(--yellow-dark)}}
 .handcode{background:#fff7db;border:1px solid #f3d978;border-radius:18px;padding:18px;margin-bottom:14px;text-align:center}.handcode b{display:block;font-size:42px;line-height:1.2;letter-spacing:.16em;margin:6px 0 4px;padding-left:.16em}.handcode small{color:#6e5200}
 .here .acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}.here p{display:block}.check small{display:block;color:var(--muted,#6d7280);font-weight:400}
+.parts b{white-space:nowrap}

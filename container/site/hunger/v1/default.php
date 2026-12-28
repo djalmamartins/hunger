@@ -11,11 +11,12 @@ $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders'
 <head>
     <title><?= $this->e($title) ?> · Hunger</title>
     <?php require CONF_ROOT . '/container/shared/head.php'; ?>
-    <meta name="description" content="Restaurantes, mercados e sabores perto de você. Peça em poucos toques e acompanhe tudo em tempo real.">
+    <meta name="description" content="<?= $this->e($description ?? 'Restaurantes, mercados e sabores perto de você. Peça em poucos toques e acompanhe tudo em tempo real.') ?>">
     <meta name="theme-color" content="#FFC400">
     <link rel="manifest" href="<?= asset('site/app.webmanifest') ?>">
     <link rel="stylesheet" href="<?= asset('site/site.css') ?>">
     <?php if ($current === 'inicio'): ?><link rel="stylesheet" href="<?= asset('site/fones.css') ?>"><?php endif; ?>
+    <?php if (!empty($pitch)): ?><link rel="stylesheet" href="<?= asset('site/pitch.css') ?>"><?php endif; ?>
 </head>
 <body data-csrf="<?php csrf_input(); echo $this->e($_SESSION['csrf_token'] ?? ''); ?>" data-user="<?= $user ? 1 : 0 ?>">
 <a class="sr" href="#conteudo">Ir para o conteúdo</a>
