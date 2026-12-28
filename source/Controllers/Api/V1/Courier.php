@@ -48,7 +48,14 @@ final class Courier extends Endpoint
             // Nome, telefone e endereço só entre o aceite e a entrega (LGPD): CourierDesk já devolve sem eles fora disso.
             'customer' => ['name' => $o->customer_name, 'phone' => $o->customer_phone, 'address' => $known ? implode(', ', array_filter([$o->street, $o->address_number, $o->complement])) : null, 'district' => $o->district, 'point' => Tracking::point($o->lat, $o->lng)],
             'charge' => $known ? ['total' => cents($o->total), 'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'payment_method' => $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null] : null,
-            'notes' => $known ? $o->notes : null, 'pickup_code' => $o->pickup_code ?? null, 'completed_at' => self::at($o->completed_at)];
+            'notes' => $known ? $o->notes : null, 'pickup_code' => $o->pickup_code ?? null, 'completed_at' => self::at($o->completed_at),
+            'receipt' => $o->status === Status::COMPLETED ? self::receipt($o) : null];
+    }
+
+    /** Como a entrega terminou. `code` nulo com `released` falso é entrega anterior ao registro do código. */
+    private static function receipt(object $o): array
+    {
+        return ['code' => $o->used_code, 'released' => $o->released ?? false, 'total' => cents($o->total), 'payment' => Status::RECEIVED[$o->received_method] ?? null];
     }
 
     public function show(array $data): void
