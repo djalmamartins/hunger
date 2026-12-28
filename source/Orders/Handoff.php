@@ -58,7 +58,28 @@ final class Handoff
         return self::next($order) === self::CUSTOMER ? $this->codes((int)$order->id)->customer_code : null;
     }
 
-    /** Confere o código e passa o pedido adiante. Erro conta uma tentativa mesmo que nada mais seja gravado. */
+    /** Código que a loja vê na tela para comparar com o que ouve no balcão. O da entrega na casa do cliente nunca aparece para ela. */
+    public function shownCode(object $order): ?string
+    {
+        return $order->status === Status::READY && ($kind = self::next($order)) !== null ? $this->codes((int)$order->id)->{$kind . '_code'} : null;
+    }
+
+    /** A loja ouviu o código e confirmou com um toque. $shown é o que estava na tela dela: se o entregador mudou, não vale mais. */
+    public function release(object $order, string $shown, int $userId, ?string $received = null): string
+    {
+        return $this->locked($order, function (object $current, string $kind, string $to) use ($shown, $userId, $received): string {
+            if ($current->status !== Status::READY) {
+                throw new OrderError('Este pedido só é concluído com o código do cliente.', 'code_required');
+            }
+            if (!hash_equals($this->codes((int)$current->id, true)->{$kind . '_code'}, $shown)) {
+                throw new OrderError('O código deste pedido mudou. Confira o novo número antes de liberar.', 'code_changed');
+            }
+            $this->pass($current, $to, $userId, 'Código conferido pela loja', $received);
+            return $to;
+        });
+    }
+
+    /** O entregador digita o código do cliente. Erro conta uma tentativa mesmo que nada mais seja gravado. */
     public function confirm(object $order, string $code, int $userId, ?string $received = null): string
     {
         return $this->locked($order, function (object $current, string $kind, string $to) use ($code, $userId, $received): string {
