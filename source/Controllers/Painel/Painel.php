@@ -129,7 +129,7 @@ final class Painel extends Base
         $selected = $wanted === 'nenhum' ? null : $repo->find($wanted !== '' ? $wanted : (string)($this->firstNew($board)->uuid ?? ''));
         $vars = ['title' => 'Pedidos', 'current' => 'pedidos', 'board' => $board, 'selected' => $selected, 'type' => $type, 'q' => $q, 'stamp' => $repo->stamp(),
             'canManage' => Access::can('store.orders.manage', $this->user), 'canCounter' => $this->hasModule('balcao')];
-        $vars['codes'] = $vars['canManage'] ? $repo->codes($board) : [];
+        $vars['codes'] = $vars['canManage'] ? $repo->codes(array_filter([...$board, $selected])) : [];
         $this->render('orders', $vars);
     }
 
