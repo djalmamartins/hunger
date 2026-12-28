@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Source\Controllers\Cms;
 
+use Source\Delivery\CustomerRatings;
 use Source\Models\User;
 use Source\Services\AccessLinks;
 use Source\Services\Accounts;
@@ -21,8 +22,8 @@ final class People extends Desk
             return;
         }
         $q = self::query('q');
-        $this->render('people', ['title' => 'Clientes', 'current' => 'clientes', 'q' => $q] + self::paged("SELECT u.*, (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.status <> 'cancelled') AS orders,
-            (SELECT COALESCE(SUM(o.total), 0) FROM orders o WHERE o.user_id = u.id AND o.status = 'completed') AS spent FROM users u
+        $this->render('people', ['title' => 'Clientes', 'current' => 'clientes', 'q' => $q, 'talks' => (new CustomerRatings(self::db()))->toTalk()] + self::paged("SELECT u.*, (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.status <> 'cancelled') AS orders,
+            (SELECT COALESCE(SUM(o.total), 0) FROM orders o WHERE o.user_id = u.id AND o.status = 'completed') AS spent, (SELECT ROUND(AVG(r.rating), 1) FROM customer_ratings r WHERE r.user_id = u.id) AS stars FROM users u
             WHERE u.is_platform_admin = 0 AND u.status <> 'closed' AND NOT EXISTS (SELECT 1 FROM couriers c WHERE c.user_id = u.id) AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.status = 'active')"
             . ($q !== '' ? ' AND (u.name LIKE :q1 OR u.email LIKE :q2)' : '') . ' ORDER BY u.id DESC', $q !== '' ? ['q1' => self::like($q), 'q2' => self::like($q)] : []));
     }
@@ -38,6 +39,11 @@ final class People extends Desk
             // 'closed' é conta que a própria pessoa excluiu: não volta.
             if ($u === null || $u->isPlatformAdmin || $u->status === 'closed') {
                 throw new ValidationError('Pessoa não encontrada.');
+            }
+            if (($data['do'] ?? '') === 'talked') {
+                (new CustomerRatings(self::db()))->talked($u->id, (string)($data['note'] ?? ''), $this->user->id);
+                Audit::record('create', 'customer_talks', $u->id, null, ['nota' => (string)$data['note']]);
+                return;
             }
             if (($data['do'] ?? '') === 'link') {
                 if ($u->status !== User::STATUS_ACTIVE) {

@@ -90,8 +90,8 @@
       const empty = !cart.items.length; form.hidden = empty; $('[data-empty]').hidden = !empty;
       $('[data-sum-store]').textContent = cart.store?.name || ''; $('[data-sum-items]').replaceChildren(...cart.items.map(line)); quote();
     };
-    const saved = $('[data-saved]'), fill = () => { if (saved?.value) Object.entries(JSON.parse(saved.value)).forEach(([k, v]) => { if (f[k]) f[k].value = v || ''; }); if (saved) f.zipcode.dispatchEvent(new Event('filled')); };
-    if (saved) saved.onchange = () => { if (!saved.value) ['street', 'address_number', 'complement', 'district', 'zipcode', 'city', 'state'].forEach(k => { f[k].value = ''; }); fill(); mode(); quote(); };
+    const saved = $('[data-saved]'), fill = () => { if (saved?.value) Object.entries(JSON.parse(saved.value)).forEach(([k, v]) => { if (f[k]?.type === 'checkbox') f[k].checked = !!v; else if (f[k]) f[k].value = v || ''; }); if (saved) f.zipcode.dispatchEvent(new Event('filled')); };
+    if (saved) saved.onchange = () => { if (!saved.value) ['street', 'address_number', 'complement', 'district', 'zipcode', 'city', 'state'].forEach(k => { f[k].value = ''; }); if (!saved.value) f.at_door.checked = false; fill(); mode(); quote(); };
     form.onchange = () => { mode(); later(); }; f.district.oninput = later; $('[data-coupon]').onclick = quote;
     form.onsubmit = () => { f.cart.value = JSON.stringify(payload()); f.request_key.value = cart.key; };
     document.addEventListener('cart', show); fill(); mode(); show();
@@ -104,7 +104,7 @@
     if (!['completed', 'cancelled'].includes(track.dataset.status)) setInterval(async () => {
       if (document.hidden) return;
       const r = await fetch(`/pedido/${track.dataset.track}/situacao`).catch(() => null); if (!r?.ok) return;
-      const s = await r.json(); if (s.status !== track.dataset.status || (s.courier || '') !== track.dataset.courier) location.reload();
+      const s = await r.json(); if (s.status !== track.dataset.status || (s.courier || '') !== track.dataset.courier || (s.arrival || '') !== track.dataset.arrival) location.reload();
     }, 6000);
   }
 
