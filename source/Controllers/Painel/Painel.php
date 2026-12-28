@@ -129,6 +129,7 @@ final class Painel extends Base
         $selected = $wanted === 'nenhum' ? null : $repo->find($wanted !== '' ? $wanted : (string)($this->firstNew($board)->uuid ?? ''));
         $vars = ['title' => 'Pedidos', 'current' => 'pedidos', 'board' => $board, 'selected' => $selected, 'type' => $type, 'q' => $q, 'stamp' => $repo->stamp(),
             'canManage' => Access::can('store.orders.manage', $this->user), 'canCounter' => $this->hasModule('balcao')];
+        $vars['codes'] = $vars['canManage'] ? $repo->codes($board) : [];
         $this->render('orders', $vars);
     }
 
@@ -174,7 +175,7 @@ final class Painel extends Base
             fn() => (new Orders())->move($id, $to, $this->user->id, (string)($data['reason'] ?? '')), 'Pedido atualizado.', 'store.orders.manage');
     }
 
-    /** Código falado pelo entregador ou pelo cliente, ou liberação sem código com o motivo. */
+    /** A loja conferiu o código que ouviu, ou liberou sem código com o motivo. */
     public function handoff(array $data): void
     {
         $id = (string)$data['id'];

@@ -107,13 +107,26 @@ final class Orders extends TenantRepository
         self::transition($this->db(), $order, $to, $userId, $reason);
     }
 
-    /** Confere o código falado na loja (ou libera sem ele, com motivo) e passa o pedido adiante. */
-    public function handoff(string $uuid, int $userId, string $code, string $reason = '', ?string $received = null): string
+    /** @param list<object> $orders @return array<string,string> códigos que a loja confere agora, por pedido */
+    public function codes(array $orders): array
+    {
+        $handoff = new Handoff($this->db());
+        $out = [];
+        foreach ($orders as $order) {
+            if (($code = $handoff->shownCode($order)) !== null) {
+                $out[$order->uuid] = $code;
+            }
+        }
+        return $out;
+    }
+
+    /** Libera o pedido no balcão: com o código que a loja viu e ouviu, ou sem ele, com motivo. */
+    public function handoff(string $uuid, int $userId, string $shown, string $reason = '', ?string $received = null): string
     {
         $order = $this->find($uuid) ?? throw new OrderError('Pedido não encontrado.');
         $handoff = new Handoff($this->db());
         if (trim($reason) === '') {
-            return $handoff->confirm($order, $code, $userId, $received);
+            return $handoff->release($order, $shown, $userId, $received);
         }
         $to = $handoff->withoutCode($order, $reason, $userId, $received);
         Audit::record('update', 'orders', (int)$order->id, ['status' => $order->status], ['status' => $to, 'sem_codigo' => $reason]);
@@ -157,7 +170,7 @@ final class Orders extends TenantRepository
             throw new OrderError('O pedido #' . $order->number . ' está como "' . (Status::LABELS[$order->status] ?? $order->status) . '" e não pode ir para "' . (Status::LABELS[$to] ?? $to) . '".');
         }
         if ($proof === null && ($kind = Handoff::required($order, $to)) !== null) {
-            throw new OrderError($kind === Handoff::PICKUP ? 'Peça o código ao entregador para liberar o pedido.' : 'Este pedido só é concluído com o código do cliente.', 'code_required');
+            throw new OrderError($kind === Handoff::PICKUP ? 'Confira o código do entregador para liberar o pedido.' : 'Este pedido só é concluído com o código do cliente.', 'code_required');
         }
         $extra = $to === Status::COMPLETED ? ", payment_status = 'paid'" : '';
         $bind = ['id' => $order->id, 'to' => $to, 'from' => $order->status];

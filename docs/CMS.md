@@ -36,10 +36,10 @@ Não há lista à parte: a cidade abre quando a primeira loja dela vai ao ar com
 
 ## Códigos de retirada e de entrega
 
-- **Retirada:** ao aceitar a corrida, o entregador ganha um código de 4 números. Ele fala na loja, a loja digita no painel e o pedido sai para entrega.
+- **Retirada:** ao aceitar a corrida, o entregador ganha um código de 4 números. O painel da loja mostra o mesmo número no pedido. O entregador fala, a loja compara e libera com um toque; ninguém digita. Se o entregador mudar com a tela aberta, o número antigo não libera.
 - **Entrega:** o cliente vê o código dele quando o pedido sai. O entregador digita, informa como recebeu o pagamento e conclui.
-- **Cliente que retira na loja** também tem código, que a loja digita. Entrega que a loja faz sem o aplicativo não usa código.
-- Cinco erros bloqueiam o código. A loja ou a equipe Hunger libera sem código, sempre com motivo; nome, hora e motivo ficam no histórico do pedido.
+- **Cliente que retira na loja** também tem código, conferido do mesmo jeito. Entrega que a loja faz sem o aplicativo não usa código.
+- Na entrega, cinco erros do entregador bloqueiam o código do cliente. A loja nunca vê esse código. A loja ou a equipe Hunger libera sem código, sempre com motivo; nome, hora e motivo ficam no histórico do pedido.
 - Os códigos ficam em `order_codes`, fora do pedido, e são apagados quando ele termina. Trocar o entregador cria outro código de retirada.
 
 ## Equipe de entrega da loja
