@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { useCart } from './cart';
-import type { Order, Status, StoreSummary } from './types';
+import type { Order, SplitLine, Status, StoreSummary } from './types';
 
 export const eta = (range: [number, number] | null) => (range ? `${range[0]}–${range[1]} min` : null);
 
@@ -131,3 +131,23 @@ const STEPS: Record<'delivery' | 'pickup', [Status, string][]> = {
 };
 export const stepsOf = (order: Order) => STEPS[order.type === 'delivery' ? 'delivery' : 'pickup'];
 export const isOpen = (order: Order) => order.status !== 'completed' && order.status !== 'cancelled';
+
+/** Quadro da Portaria Senacon 61/2026: quanto do pedido é da loja, do entregador e do Hunger. */
+export function Split({ lines, total }: { lines: SplitLine[]; total: number }) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: 10, borderWidth: 1, borderColor: theme.border, borderRadius: 18, padding: 16 }}>
+      <Text weight="semibold" accessibilityRole="header">Para onde vai o seu dinheiro</Text>
+      {lines.map((l) => (
+        <View key={l.label} accessible style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flex: 1 }}><Text>{l.label}</Text>{l.note ? <Text size={12.5} soft>{l.note}</Text> : null}</View>
+          <Text weight="medium">{l.cents === null ? 'Pago pela loja' : money(l.cents)}</Text>
+        </View>
+      ))}
+      <View accessible style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 10 }}>
+        <Text weight="bold">Total</Text>
+        <Text weight="bold">{money(total)}</Text>
+      </View>
+    </View>
+  );
+}
