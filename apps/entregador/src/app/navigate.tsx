@@ -11,7 +11,7 @@ import { useCourier } from '@/courier';
 import { DeliverSheet } from '@/deliver-sheet';
 import { useDesk } from '@/desk';
 import { minutesText, speech, stepText } from '@/guide';
-import { openGoogleMaps, openWaze } from '@/ride-card';
+import { delivered, openGoogleMaps, openWaze } from '@/ride-card';
 import { useStops } from '@/ride-map';
 import { SharingCard, useSharing } from '@/sharing';
 import { holdStop, type Stop } from '@/stops';
@@ -133,7 +133,7 @@ export default function NavigateScreen() {
       </View>
       {open ? <DeliverSheet ride={open} open onClose={() => setDelivering(null)} onDone={async () => {
         setDelivering(null);
-        await reload();
+        router.replace(delivered(open));
       }} /> : null}
     </View>
   );
