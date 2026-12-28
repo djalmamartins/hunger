@@ -55,7 +55,7 @@ export function DeliveryActions({ ride, onDone }: { ride: Ride; onDone: () => vo
         </View>
       ) : (
         <>
-          {ride.arrived_at ? <Text size={13} soft center>Avisamos {firstName(ride.customer.name)} às {clock(ride.arrived_at)} que você chegou.</Text> : null}
+          {ride.arrived_at ? <Text size={13} soft={!ride.customer_coming_at} center>{ride.customer_coming_at ? `${firstName(ride.customer.name)} avisou que está indo.` : `Avisamos ${firstName(ride.customer.name)} às ${clock(ride.arrived_at)} que você chegou.`}</Text> : null}
           <Button label="Entregar" onPress={deliver} />
         </>
       )}

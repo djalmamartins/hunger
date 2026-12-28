@@ -52,11 +52,12 @@ function Reasons({ ride, onLeave, send, busy, error, run }: Part & { onLeave: ()
   const reasons = ride.issue_reasons ?? [];
   const danger = reasons.filter((r) => r.danger);
   const leave = async (reason: string) => {
-    if (await confirm({ title: 'Encerrar a entrega e sair daqui?', text: 'A entrega termina agora e a equipe Hunger fica sabendo. Se houver perigo, saia primeiro. Em emergência, ligue 190.', confirm: 'Encerrar e sair', danger: true })) 
+    if (await confirm({ title: 'Encerrar a entrega e sair daqui?', text: 'A entrega termina agora e a equipe Hunger fica sabendo. Se houver perigo, saia primeiro. Em emergência, ligue 190.', confirm: 'Encerrar e sair', danger: true })) {
       run(async () => {
         onLeave();
         await send('issue', { reason });
       });
+    }
   };
   return (
     <Screen

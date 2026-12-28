@@ -71,7 +71,7 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
         </View>
         {fresh && order.status === 'new' ? <Text size={13} weight="semibold">Pedido realizado com sucesso</Text> : null}
         <Text size={20} weight="bold" center accessibilityRole="header" accessibilityLiveRegion="polite">{arrival ? arrivedTitle(order) : headline(order)}</Text>
-        {arrival ? <Text soft center>{order.at_door ? 'Está na sua porta' : 'Está na portaria ou no portão'} com o seu pedido da {order.store.name}.</Text> : isOpen(order) ? (
+        {arrival ? <Text soft center>Está com o seu pedido da {order.store.name}.</Text> : isOpen(order) ? (
           <Text soft center>{late ? 'Está demorando mais que o previsto. Se precisar, ligue para a loja.' : `Previsão: ${clock(order.eta[0])} a ${clock(order.eta[1])}`}</Text>
         ) : null}
         {order.status === 'cancelled' && order.cancel_reason ? <Text soft center>{order.failed ? order.cancel_reason : `Motivo: ${order.cancel_reason}`}</Text> : null}
@@ -134,14 +134,14 @@ function Detail({ order, fresh, onChange }: { order: Order; fresh: boolean; onCh
   );
 }
 
-/** Até quando o entregador espera, e o recado que ele mandou. */
+/** Até quando o entregador espera, e o que falta para receber. */
 function Waiting({ order, arrival }: { order: Order; arrival: Arrival }) {
   const until = arrival.wait_until;
   const over = until !== null && Date.parse(until) <= Date.now();
   const time = until && clock(until).replace(':', 'h');
   return (
     <>
-      {arrival.message ? <Notice title={`Recado de ${courierName(order) === 'O entregador' ? 'quem está entregando' : courierName(order)}`} text={arrival.message} /> : null}
+      {arrival.message ? <Notice text={arrival.message} /> : null}
       {until ? <Notice title={over ? `O tempo de espera acabou às ${time}` : `${courierName(order)} espera até ${time}`} text={over ? 'A entrega pode ser encerrada a qualquer momento.' : 'Depois disso, a entrega pode ser encerrada.'} /> : null}
     </>
   );
