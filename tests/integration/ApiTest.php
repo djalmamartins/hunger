@@ -244,9 +244,18 @@ final class ApiTest extends TestCase
         self::assertSame(200, $this->call(Courier::class, 'act', ['code' => $code, 'payment_method' => 'card'], ['id' => $id, 'action' => 'advance'])[0]);
         self::assertSame(0, (int)$db->query('SELECT COUNT(*) FROM courier_positions')->fetchColumn(), 'some depois da entrega');
         self::assertSame(422, $this->call(Courier::class, 'position', $here)[0]);
-        self::assertNull($this->call(Courier::class, 'done')[1]['data'][0]['customer']['point']);
+        $done = $this->call(Courier::class, 'done')[1]['data'][0];
+        self::assertNull($done['customer']['point']);
+        self::assertSame([$code, false, 'Cartão'], [$done['receipt']['code'], $done['receipt']['released'], $done['receipt']['payment']]);
+        $db->exec("UPDATE orders SET used_code = NULL");
+        $db->exec("UPDATE order_events SET note = 'Sem código: cliente sem bateria' WHERE status = 'completed'");
+        $receipt = $this->call(Courier::class, 'done')[1]['data'][0]['receipt'];
+        self::assertSame([null, true], [$receipt['code'], $receipt['released']], 'liberada sem código');
         $_SERVER['HTTP_AUTHORIZATION'] = $customer;
-        self::assertNull($this->call(Customer::class, 'show', [], ['id' => $id])[1]['data']['tracking']);
+        $order = $this->call(Customer::class, 'show', [], ['id' => $id])[1]['data'];
+        self::assertNull($order['tracking']);
+        self::assertNull($order['delivery_code']);
+        self::assertArrayNotHasKey('receipt', $order);
     }
 
     public function testDirectionsComeInPortugueseAndOnlyForCouriers(): void

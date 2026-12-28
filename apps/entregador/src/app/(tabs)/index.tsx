@@ -1,5 +1,6 @@
 import { api, brand, Empty, errorText, Icon, Loaded, Logo, money, Notice, Photo, plural, Screen, Text, useLoad, useSession, useTheme, dayAndTime, type IconName } from '@hunger/shared';
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
@@ -124,13 +125,14 @@ function TabRow({ tab, onChange, counts }: { tab: Tab; onChange: (t: Tab) => voi
 
 function Done() {
   const theme = useTheme();
+  const router = useRouter();
   const load = useLoad<Ride[]>('/courier/rides/done');
   return (
     <Loaded load={load}>
       {(list) =>
         list.length ? (
           list.map((r) => (
-            <View key={r.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: theme.surface, borderRadius: 16, padding: 12 }}>
+            <Pressable key={r.id} accessibilityRole="button" accessibilityLabel={`Ver a entrega ${r.number}, ${r.store.name}`} onPress={() => router.push({ pathname: '/receipt', params: { ride: r.id } })} style={({ pressed }) => ({ flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: theme.surface, borderRadius: 16, padding: 12, opacity: pressed ? 0.6 : 1 })}>
               <Photo url={r.store.logo} size={50} />
               <View style={{ flex: 1 }}>
                 <Text weight="semibold" numberOfLines={1}>{r.store.name}</Text>
@@ -138,7 +140,8 @@ function Done() {
                 <Text size={12.5} soft>{r.customer.name}</Text>
               </View>
               {r.earning === null ? <Text size={12.5} soft>Da sua loja</Text> : <Text size={15} weight="bold">{money(r.earning)}</Text>}
-            </View>
+              <Icon name="right" size={18} color={theme.textSoft} />
+            </Pressable>
           ))
         ) : (
           <Empty icon="check" title="Nenhuma entrega concluída ainda" />

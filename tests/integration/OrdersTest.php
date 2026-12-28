@@ -181,6 +181,8 @@ final class OrdersTest extends TestCase
         self::assertSame('cash', $this->row($uuid)->received_method);
         self::assertNull((new CustomerOrders(6))->find($uuid)->delivery_code, 'depois da entrega o cliente não vê código nenhum');
         self::assertNull((new CustomerOrders(6))->list()[0]->delivery_code);
+        $done = $one->mine(true)[0];
+        self::assertSame([$code, false, 'cash'], [$done->used_code, $done->released, $done->received_method], 'o entregador confere depois o código e o pagamento');
         self::assertSame(0, (int)Connect::getInstance()->query('SELECT COUNT(*) FROM order_codes')->fetchColumn(), 'os códigos somem no fim');
         self::assertSame(600, $one->earnings()['today_cents']);
         self::assertSame('paid', $this->row($uuid)->payment_status);

@@ -109,7 +109,7 @@ final class CourierDesk
                 $o->failure = $failed[(int)$o->id] ?? null;
                 $o->rate_reasons = $pending[(int)$o->id] ?? null;
             }
-            return array_map([$this, 'hideCustomer'], $rows);
+            return array_map([$this, 'hideCustomer'], $this->withReleased($rows));
         }
         $open = $issues->open($rows);
         $handoff = new Handoff($this->db);
@@ -156,6 +156,19 @@ final class CourierDesk
             'dismiss' => $issues->dismiss($order),
             'rate' => (new CustomerRatings($this->db))->rate($order, (int)$this->courier->id, $rating, $reason),
         };
+    }
+
+    /** Marca as entregas concluídas sem código pela loja ou pela equipe Hunger. @param list<object> $orders @return list<object> */
+    private function withReleased(array $orders): array
+    {
+        $ids = implode(',', array_map(static fn(object $o): int => (int)$o->id, $orders)) ?: '0';
+        $stmt = $this->db->prepare("SELECT order_id FROM order_events WHERE order_id IN ({$ids}) AND status = 'completed' AND note LIKE :n");
+        $stmt->execute(['n' => Handoff::RELEASED . '%']);
+        $released = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        foreach ($orders as $o) {
+            $o->released = in_array((int)$o->id, $released, true);
+        }
+        return $orders;
     }
 
     public function setOnline(bool $online): void
