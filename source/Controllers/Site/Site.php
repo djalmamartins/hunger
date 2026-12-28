@@ -8,6 +8,7 @@ use Source\Catalog\Cities;
 use Source\Catalog\Stores;
 use Source\Controllers\Base;
 use Source\Core\Connect;
+use Source\Delivery\Issues;
 use Source\Models\Auth;
 use Source\Orders\Checkout;
 use Source\Orders\CustomerOrders;
@@ -187,9 +188,9 @@ final class Site extends Base
             throw new ValidationError('Preencha rua, número, bairro, cidade e estado.');
         }
         $city = (new Cities())->require($cut('city', 80), $cut('state', 2));
-        Connect::getInstance()->prepare('INSERT INTO customer_addresses (user_id, label, street, number, complement, district, city, state, zipcode) VALUES (:u, :l, :s, :n, :c, :d, :ci, :st, :z)')
+        Connect::getInstance()->prepare('INSERT INTO customer_addresses (user_id, label, street, number, complement, district, city, state, zipcode, at_door) VALUES (:u, :l, :s, :n, :c, :d, :ci, :st, :z, :ad)')
             ->execute(['u' => $this->user->id, 'l' => $cut('label', 40) ?: 'Casa', 's' => $cut('street', 160), 'n' => $cut('address_number', 20), 'c' => $cut('complement', 80) ?: null,
-                'd' => $cut('district', 80), 'ci' => $city->city, 'st' => $city->state, 'z' => strlen(digits($d['zipcode'] ?? '')) === 8 ? digits($d['zipcode']) : null]);
+                'd' => $cut('district', 80), 'ci' => $city->city, 'st' => $city->state, 'z' => strlen(digits($d['zipcode'] ?? '')) === 8 ? digits($d['zipcode']) : null, 'ad' => (int)!empty($d['at_door'])]);
     }
 
     public function orders(array $data): void
@@ -209,13 +210,37 @@ final class Site extends Base
             $this->render('message', ['title' => 'Pedido não encontrado', 'text' => 'Confira a lista em Meus pedidos.'], 404);
             return;
         }
-        $this->render('order', ['title' => 'Pedido #' . $order->number, 'current' => 'pedidos', 'order' => $order, 'fresh' => isset($_GET['novo'])]);
+        $arrival = (new Issues(Connect::getInstance()))->arrival($order);
+        $this->render('order', ['title' => 'Pedido #' . $order->number, 'current' => 'pedidos', 'order' => $order, 'arrival' => $arrival, 'mark' => self::arrivalMark($arrival), 'fresh' => isset($_GET['novo'])]);
     }
 
     public function orderStatus(array $data): void
     {
         $order = $this->user ? (new CustomerOrders($this->user->id))->find((string)$data['id']) : null;
-        $order === null ? json_response(['error' => 'Pedido não encontrado.'], 404) : json_response(['status' => $order->status, 'courier' => $order->courier_name]);
+        $order === null ? json_response(['error' => 'Pedido não encontrado.'], 404) : json_response(['status' => $order->status, 'courier' => $order->courier_name, 'arrival' => self::arrivalMark((new Issues(Connect::getInstance()))->arrival($order))]);
+    }
+
+    /** Muda quando o entregador chega ou avisa um problema: a página só recarrega quando este valor é outro. */
+    private static function arrivalMark(?object $arrival): string
+    {
+        return $arrival === null ? '' : md5(json_encode($arrival));
+    }
+
+    /** "Estou descendo" */
+    public function coming(array $data): void
+    {
+        $back = '/pedido/' . (string)$data['id'];
+        if (!$this->signedIn('/pedidos') || !$this->checked($data, $back)) {
+            return;
+        }
+        $order = (new CustomerOrders($this->user->id))->find((string)$data['id']);
+        try {
+            (new Issues(Connect::getInstance()))->coming($order ?? throw new OrderError('Pedido não encontrado.'));
+            $this->say('success', 'Avisamos o entregador que você está indo.');
+        } catch (OrderError $e) {
+            $this->say('warning', $e->getMessage());
+        }
+        redirect($back);
     }
 
     public function review(array $data): void

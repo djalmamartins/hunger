@@ -3,7 +3,7 @@ import { Redirect, Tabs } from 'expo-router';
 import { ActivityIndicator } from 'react-native';
 
 import { useCourier } from '@/courier';
-import { useDesk } from '@/desk';
+import { onRoad, useDesk } from '@/desk';
 import { ApplicationStatus } from '@/application-status';
 
 /** Porta de entrada: sem conta vai para a apresentação; sem aprovação nem equipe de loja, para a inscrição; o resto, para as corridas. */
@@ -23,7 +23,7 @@ export default function TabsLayout() {
           navigateToTab={navigateToTab}
           items={[
             { name: 'index', label: 'Pedidos', icon: 'moto', badge: desk?.available.length },
-            { name: 'route', label: 'Rota', icon: 'map', badge: desk?.mine.length },
+            { name: 'route', label: 'Rota', icon: 'map', badge: onRoad(desk).length },
             // Quem só entrega para a própria loja combina o pagamento com ela.
             ...(profile.status === 'approved' ? [{ name: 'earnings', label: 'Ganhos', icon: 'bars' as const }] : []),
             { name: 'profile', label: 'Perfil', icon: 'user' },

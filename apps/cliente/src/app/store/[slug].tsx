@@ -1,7 +1,7 @@
-import { api, brand, Button, Check, Chip, dayAndTime, districtKey, errorText, Icon, IconButton, Loaded, money, Notice, Photo, Sheet, Text, Title, useConfirm, useLoad, useSession, useTheme } from '@hunger/shared';
+import { api, brand, Button, Check, Chip, dayAndTime, districtKey, errorText, Icon, IconButton, Loaded, money, Notice, Photo, Sheet, Text, Title, useConfirm, useDial, useLoad, useSession, useTheme } from '@hunger/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAddresses } from '@/addresses';
@@ -133,12 +133,13 @@ function Content({ store, onProduct, onFavorite }: { store: Store; onProduct: (p
 }
 
 function About({ store }: { store: Store }) {
+  const dial = useDial();
   const a = store.address;
   const address = [[a.street, a.number].filter(Boolean).join(', '), a.district, [a.city, a.state].filter(Boolean).join('/')].filter(Boolean).join(' – ');
   return (
     <View style={{ gap: 14 }}>
       {address ? <View style={{ gap: 4 }}><Title>Endereço</Title><Text>{address}</Text></View> : null}
-      {store.phone ? <Button label="Ligar para a loja" icon="phone" kind="quiet" onPress={() => Linking.openURL(`tel:${store.phone}`)} /> : null}
+      {store.phone ? <Button label="Ligar para a loja" icon="phone" kind="quiet" onPress={() => dial(store.phone!)} /> : null}
       <View style={{ gap: 6 }}>
         <Title>Horários</Title>
         {DAYS.map((day, i) => {

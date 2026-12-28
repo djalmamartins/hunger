@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { useCourier } from '@/courier';
-import { useDesk } from '@/desk';
+import { onRoad, useDesk } from '@/desk';
 import { openGoogleMaps, openWaze } from '@/ride-card';
 import { StopsMap, useStops } from '@/ride-map';
 import { SharingCard, useSharing } from '@/sharing';
@@ -17,10 +17,10 @@ export default function RouteScreen() {
   const { desk } = useDesk();
   const { profile } = useCourier();
   const { me } = useSharing();
-  const rides = desk?.mine ?? [];
+  const rides = onRoad(desk);
   const stops = useStops(rides);
   const of = (stop: Stop) => stop.rides.map((id) => rides.find((r) => r.id === id)).filter((r): r is Ride => !!r);
-  const name = (stop: Stop) => (stop.kind === 'pickup' ? `Retirar na loja ${of(stop)[0]?.store.name}` : `Entregar para ${of(stop)[0]?.customer.name}`);
+  const name = (stop: Stop) => (stop.kind === 'return' ? `Devolver na loja ${of(stop)[0]?.store.name}` : stop.kind === 'pickup' ? `Retirar na loja ${of(stop)[0]?.store.name}` : `Entregar para ${of(stop)[0]?.customer.name}`);
   if (!stops.length) {
     return (
       <Screen bottomInset={false}>
@@ -37,7 +37,7 @@ export default function RouteScreen() {
       {stops.map((stop, i) => {
         const [first] = of(stop);
         if (!first) return null;
-        const place = stop.kind === 'pickup' ? first.store : first.customer;
+        const place = stop.kind === 'dropoff' ? first.customer : first.store;
         const next = i === 0;
         return (
           <View key={`${stop.kind} ${stop.rides[0]}`} style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: next ? brand.yellow : theme.border, borderRadius: 18, padding: 15, gap: 14 }}>

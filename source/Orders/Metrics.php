@@ -92,7 +92,8 @@ final class Metrics extends TenantRepository
 
     /**
      * Divisão dos pedidos entregues, em centavos: o que é da loja, a comissão e a taxa dos entregadores do Hunger.
-     * @return array{n:int,products:int,discount:int,fees:int,rate:int,commission:int,couriers:int,net:int}
+     * Entrega não concluída entra à parte: o que a loja paga ao entregador, menos o que o Hunger cobre dela.
+     * @return array{n:int,products:int,discount:int,fees:int,rate:int,commission:int,couriers:int,failed:int,net:int}
      */
     public function share(int $days, int $rate): array
     {
@@ -101,7 +102,9 @@ final class Metrics extends TenantRepository
             FROM orders o WHERE {scope} AND o.status = 'completed' AND o.created_at >= CURDATE() - INTERVAL " . ($days - 1) . ' DAY', [], 'o')[0];
         $out = ['n' => (int)$s->n, 'products' => cents($s->products), 'discount' => cents($s->discount), 'fees' => cents($s->fees), 'rate' => $rate,
             'commission' => Commission::of(cents($s->base), $rate), 'couriers' => cents($s->couriers)];
-        return $out + ['net' => $out['products'] - $out['discount'] + $out['fees'] - $out['commission'] - $out['couriers']];
+        $out['failed'] = cents($this->rows("SELECT COALESCE(SUM(IF(i.paid_by = 'store', i.earning, 0) + IF(i.goods = 'returned', i.return_fee, 0) - i.store_cover), 0) AS v FROM delivery_issues i
+            WHERE {scope} AND i.status = 'failed' AND i.closed_at >= CURDATE() - INTERVAL " . ($days - 1) . ' DAY', [], 'i')[0]->v);
+        return $out + ['net' => $out['products'] - $out['discount'] + $out['fees'] - $out['commission'] - $out['couriers'] - $out['failed']];
     }
 
     /** @return list<object> */
