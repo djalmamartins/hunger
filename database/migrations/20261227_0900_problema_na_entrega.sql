@@ -2,7 +2,8 @@
 ALTER TABLE customer_addresses ADD COLUMN at_door TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'precisa receber na porta';
 ALTER TABLE orders
   ADD COLUMN at_door TINYINT(1) NOT NULL DEFAULT 0 COMMENT 'copiado do endereço; só o entregador da corrida vê' AFTER lng,
-  ADD COLUMN arrived_at DATETIME DEFAULT NULL COMMENT 'o entregador tocou em Cheguei' AFTER delivering_at;
+  ADD COLUMN arrived_at DATETIME DEFAULT NULL COMMENT 'o entregador tocou em Cheguei' AFTER delivering_at,
+  ADD COLUMN coming_at DATETIME DEFAULT NULL COMMENT 'o cliente tocou em Estou descendo' AFTER arrived_at;
 
 CREATE TABLE delivery_issues (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -15,7 +16,6 @@ CREATE TABLE delivery_issues (
   distance_m INT UNSIGNED DEFAULT NULL COMMENT 'do entregador ao endereço, ao abrir; nulo sem os dois pontos',
   calls TINYINT UNSIGNED NOT NULL DEFAULT 0,
   wait_until DATETIME DEFAULT NULL,
-  coming_at DATETIME DEFAULT NULL COMMENT 'o cliente tocou em Estou descendo',
   opened_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   closed_at DATETIME DEFAULT NULL,
   closed_by INT UNSIGNED DEFAULT NULL,

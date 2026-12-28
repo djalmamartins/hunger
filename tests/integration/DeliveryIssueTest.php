@@ -338,6 +338,20 @@ final class DeliveryIssueTest extends TestCase
         self::assertSame([422, 'delivery_hold'], [$status, $r['error']['code']]);
     }
 
+    public function testCustomerSaysComingEvenWithoutAProblem(): void
+    {
+        $uuid = $this->delivering();
+        $this->courier()->act($uuid, 'arrive');
+        [$status, $r] = $this->api(6, Customer::class, 'coming', [], ['id' => $uuid]);
+        self::assertSame(200, $status);
+        self::assertNotNull($r['data']['arrival']['coming_at']);
+        $ride = $this->api(4, Courier::class, 'rides')[1]['data']['mine'][0];
+        self::assertNotNull($ride['customer_coming_at']);
+        self::assertNull($ride['issue']);
+        $this->courier()->act($uuid, 'issue', 'no_code');
+        self::assertNotNull($this->api(4, Courier::class, 'rides')[1]['data']['mine'][0]['issue']['customer_coming_at']);
+    }
+
     public function testRatingIsOnceAndNeverReachesTheCustomer(): void
     {
         $uuid = $this->delivering();

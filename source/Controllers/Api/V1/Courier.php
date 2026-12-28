@@ -50,7 +50,7 @@ final class Courier extends Endpoint
             'customer' => ['name' => $o->customer_name, 'phone' => $o->customer_phone, 'address' => $known ? implode(', ', array_filter([$o->street, $o->address_number, $o->complement])) : null, 'district' => $o->district, 'point' => Tracking::point($o->lat, $o->lng)],
             'charge' => $known ? ['total' => cents($o->total), 'payment' => Status::PAYMENTS[$o->payment_method] ?? $o->payment_method, 'payment_method' => $o->payment_method, 'change_for' => $o->change_for !== null ? cents($o->change_for) : null] : null,
             'notes' => $known ? $o->notes : null, 'pickup_code' => $o->pickup_code ?? null, 'completed_at' => self::at($o->completed_at ?? $o->cancelled_at),
-            'at_door' => (bool)$o->at_door, 'arrived_at' => self::at($o->arrived_at), 'issue_reasons' => $o->issue_reasons ?? [], 'issue' => isset($o->issue) ? self::issue($o->issue) : null,
+            'at_door' => (bool)$o->at_door, 'arrived_at' => self::at($o->arrived_at), 'customer_coming_at' => self::at($o->coming_at), 'issue_reasons' => $o->issue_reasons ?? [], 'issue' => isset($o->issue) ? self::issue($o->issue) : null,
             'result' => self::result($o), 'rate' => isset($o->rate_reasons) ? ['reasons' => $o->rate_reasons] : null];
     }
 

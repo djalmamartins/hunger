@@ -83,7 +83,7 @@ final class Issues
         $this->expireGoods();
         $in = implode(',', array_map(static fn(object $o): int => (int)$o->id, $orders));
         $out = [];
-        foreach ($this->db->query("SELECT * FROM delivery_issues WHERE order_id IN ({$in}) AND status = '{$status}' ORDER BY id")->fetchAll() as $issue) {
+        foreach ($this->db->query("SELECT i.*, o.coming_at FROM delivery_issues i JOIN orders o ON o.id = i.order_id WHERE i.order_id IN ({$in}) AND i.status = '{$status}' ORDER BY i.id")->fetchAll() as $issue) {
             $out[(int)$issue->order_id] = $issue;
         }
         return $out;
@@ -267,7 +267,7 @@ final class Issues
         if ($order->status !== Status::DELIVERING || $order->arrived_at === null) {
             throw new OrderError('O entregador ainda não chegou.');
         }
-        $this->db->prepare("UPDATE delivery_issues SET coming_at = COALESCE(coming_at, NOW()) WHERE order_id = :o AND status = 'open'")->execute(['o' => $order->id]);
+        $this->db->prepare("UPDATE orders SET coming_at = COALESCE(coming_at, NOW()) WHERE id = :o AND status = 'delivering'")->execute(['o' => $order->id]);
     }
 
     /** O que o cliente vê depois da chegada. Nulo antes dela e fora da entrega. */
@@ -277,7 +277,7 @@ final class Issues
             return null;
         }
         $issue = $this->open([$order])[(int)$order->id] ?? null;
-        return (object)['arrived_at' => $order->arrived_at, 'wait_until' => $issue?->wait_until, 'coming_at' => $issue?->coming_at,
+        return (object)['arrived_at' => $order->arrived_at, 'wait_until' => $issue?->wait_until, 'coming_at' => $order->coming_at,
             'message' => $issue ? self::REASONS[$issue->reason]['message'] : ((int)$order->at_door ? 'Seu pedido chegou. O entregador vai até a sua porta.' : 'Seu pedido chegou. Pode vir buscar na portaria ou no portão.')];
     }
 

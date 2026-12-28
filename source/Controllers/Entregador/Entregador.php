@@ -72,7 +72,7 @@ final class Entregador extends Base
 
     private static function fingerprint(array $new, array $route, array $closed): string
     {
-        return md5(implode(',', array_map(static fn(object $o): string => $o->uuid . $o->status . (isset($o->issue) ? json_encode([$o->issue->id, $o->issue->calls, $o->issue->coming_at, Issues::canClose($o->issue)]) : ''), [...$new, ...$route])) . json_encode($closed));
+        return md5(implode(',', array_map(static fn(object $o): string => $o->uuid . $o->status . $o->coming_at . (isset($o->issue) ? json_encode([$o->issue->id, $o->issue->calls, Issues::canClose($o->issue)]) : ''), [...$new, ...$route])) . json_encode($closed));
     }
 
     public function map(array $data): void
