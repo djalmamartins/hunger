@@ -23,6 +23,11 @@ $promises = [
     ['Seu endereço não vira cardápio', 'O entregador vê seu nome, telefone e endereço completo só depois de aceitar a corrida. Terminou a entrega, perde o acesso.'],
     ['Opinião de quem comeu', 'Só avalia quem pediu e recebeu. E a loja pode responder.'],
 ];
+// Sem o logo da Apple e do Google: os selos oficiais só entram quando o aplicativo estiver na loja, com o link (docs/DESIGN.md).
+$apps = [
+    ['Para pedir', 'Escolha, peça e acompanhe tudo pelo celular.'],
+    ['Para entregar', 'Receba corridas, siga a rota e veja os seus ganhos.'],
+];
 $now = ['Pedidos em restaurantes e mercados', 'Entrega ou retirada na loja', 'Pagamento na hora de receber, com Pix, cartão ou dinheiro', 'Acompanhamento do pedido, etapa por etapa'];
 $next = ['Aplicativos na App Store e no Google Play', 'Hunger+, o clube de vantagens', 'Novas cidades, uma de cada vez'];
 ?>
@@ -36,13 +41,16 @@ $next = ['Aplicativos na App Store e no Google Play', 'Hunger+, o clube de vanta
     <div class="ab-bill"><h3>Para onde vai o seu dinheiro</h3><dl><?php foreach ($bill as [$icon, $name, $text]): ?><div><dt><?= Icon::svg($icon, 24) ?><?= $name ?></dt><dd><?= $text ?></dd></div><?php endforeach; ?></dl></div></div></section>
 <section class="wrap ab-promises"><h2>Do que a gente não abre mão</h2><dl><?php foreach ($promises as [$name, $text]): ?><div><dt><?= $name ?></dt><dd><?= $text ?></dd></div><?php endforeach; ?></dl></section>
 <section class="pitch-fee ab-bite"><div class="wrap"><img src="<?= asset('brand/hunger-sorriso.svg') ?>" alt="A letra u do logo do Hunger, amarela e com uma mordida no topo" width="382" height="332" loading="lazy"><div><h2>Repara no nosso “u”.</h2><p>Hunger é fome, em inglês. E o “u” do nosso nome não resistiu: levou uma mordida.</p><p>Olhe de novo e ele vira um sorriso. É esse o caminho que a gente quer fazer todo dia, da fome ao sorriso.</p><p class="script" aria-hidden="true">Mais do que comida. Momentos.</p></div></div></section>
+<section class="wrap ab-apps" id="aplicativos"><h2>O Hunger no seu bolso.</h2><div><?php foreach ($apps as [$name, $text]): ?>
+    <div><h3><?= $name ?></h3><p><?= $text ?></p><ul class="app-stores"><?php foreach ([['phone-app', 'na', 'App Store'], ['play', 'no', 'Google Play']] as [$icon, $in, $store]): ?><li class="btn btn-store"><?= Icon::svg($icon, 26) ?><span><small>Em breve <?= $in ?></small><?= $store ?></span></li><?php endforeach; ?></ul></div><?php endforeach; ?></div>
+    <p class="ab-install">Não quer esperar? <button class="link" type="button" data-install>Instale o site do Hunger no celular</button> <span role="status"></span></p></section>
 <section class="wrap ab-place"><div><h2>De Lafaiete, uma mordida por vez.</h2><p>Preferimos fazer bem feito em uma cidade antes de chegar à próxima. Tem fome de Hunger na sua? <a class="link" href="<?= url('/parceiros') ?>">Cadastre a sua loja</a> ou <a class="link" href="<?= url('/entregadores') ?>">deixe seu contato para entregar</a>.</p></div>
     <div class="ab-lists"><div><h3>No cardápio</h3><ul><?php foreach ($now as $item): ?><li><?= Icon::svg('check', 22) ?><?= $item ?></li><?php endforeach; ?></ul></div><div><h3>No forno</h3><ul><?php foreach ($next as $item): ?><li><?= Icon::svg('clock', 22) ?><?= $item ?></li><?php endforeach; ?></ul></div></div></section>
 <div class="ab-faq"><?php $this->insert('components/pitch-faq', ['heading' => 'Ficou com fome de saber?', 'questions' => [
     'Preciso criar conta para pedir?' => 'Para olhar as lojas e os cardápios, não. Para fechar o pedido, sim: é com a conta que você acompanha a entrega e guarda seus endereços.',
     'Como eu pago?' => 'Na entrega ou na retirada, com Pix, cartão ou dinheiro. Se for em dinheiro, avise para quanto precisa de troco.',
     'Quem define o preço da comida e da entrega?' => 'A loja. Ela cuida dos preços do cardápio e do valor da entrega em cada bairro. Você vê o total antes de confirmar.',
-    'O Hunger tem aplicativo?' => 'Está a caminho da App Store e do Google Play. Enquanto isso, dá para instalar o Hunger no celular direto do navegador, pela página inicial.',
+    'O Hunger tem aplicativo?' => 'Está a caminho da App Store e do Google Play. Enquanto isso, dá para instalar o Hunger no celular direto do navegador.',
     'Preciso de ajuda com um pedido. E agora?' => 'Acompanhe em Meus pedidos. Se precisar mudar algo, fale com a loja: o telefone aparece na página dela. A Central de ajuda explica o resto.',
 ]]); ?></div>
 <section class="ab-end"><div class="wrap"><h2>E aí, deu fome?</h2><a class="btn btn-dark btn-pill" href="<?= url('/restaurantes') ?>">Encontrar comida <?= Icon::svg('arrow', 20) ?></a></div></section>
