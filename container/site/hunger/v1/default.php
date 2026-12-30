@@ -3,7 +3,7 @@
 use Source\Support\Icon;
 
 $overlay = !empty($overlay);
-$nav = ['inicio' => ['Início', '/'], 'restaurantes' => ['Restaurantes', '/restaurantes'], 'mercados' => ['Mercados', '/mercados'], 'promocoes' => ['Promoções', '/promocoes'], 'hunger-mais' => ['Hunger+', '/hunger-mais'], 'sobre' => ['Sobre', '/sobre']];
+$nav = ['inicio' => ['Início', '/'], 'restaurantes' => ['Restaurantes', '/restaurantes'], 'mercados' => ['Mercados', '/mercados'], 'promocoes' => ['Promoções', '/promocoes'], 'hunger-mais' => ['Hunger+', '/hunger-mais'], 'entregadores' => ['Entregadores', '/entregadores'], 'sobre' => ['Sobre', '/sobre']];
 $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders', '/pedidos'], 'favoritos' => ['Favoritos', 'heart', '/favoritos'], 'perfil' => ['Perfil', 'user', '/perfil']];
 ?>
 <!doctype html>
