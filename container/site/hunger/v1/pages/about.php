@@ -1,9 +1,9 @@
 <?php /** Sobre o Hunger: só fala do que o sistema já faz; o que falta fica em "Vem aí". */
 $this->layout('default', $this->data()); use Source\Support\Icon;
-$people = [
-    ['burger.webp', 'Fome de comer', 'Quem pede', 'Escolhe entre restaurantes e mercados da cidade, monta o pedido do seu jeito e acompanha cada etapa pelo celular.', '/restaurantes', 'Ver restaurantes'],
-    ['pratos/bowl.webp', 'Fome de vender', 'Quem prepara', 'Recebe os pedidos em um painel só, cuida do cardápio, dos horários e dos bairros que atende.', '/parceiros', 'Vender pelo Hunger'],
-    ['mochila.webp', 'Fome de rodar', 'Quem entrega', 'Vai de moto, bike ou carro, vê o valor da corrida antes de aceitar e decide quando quer rodar.', '/entregadores', 'Ser entregador'],
+$wants = [
+    ['Fome de comer', 'Escolha entre restaurantes e mercados da cidade, monte o pedido do seu jeito e acompanhe cada etapa pelo celular.', '/restaurantes', 'img/burger.webp', '50% 45%'],
+    ['Fome de vender', 'Receba os pedidos em um painel só e cuide do cardápio, dos horários e dos bairros que a sua loja atende.', '/parceiros', 'img/pratos/bowl.webp', '50% 50%'],
+    ['Fome de rodar', 'Vá de moto, bike ou carro, veja o valor da corrida antes de aceitar e decida quando quer rodar.', '/entregadores', 'img/mochila.webp', '60% 40%'],
 ];
 $steps = [
     ['Deu fome', 'Você escolhe a loja, monta o pedido e diz se quer receber ou retirar.'],
@@ -34,8 +34,7 @@ $next = ['Aplicativos na App Store e no Google Play', 'Hunger+, o clube de vanta
 <section class="ab-hero"><div class="ab-hero-text"><p class="eyebrow">Sobre o Hunger</p><h1>Comida conecta pessoas.</h1><p>O Hunger é o delivery que junta quem pede, quem prepara e quem entrega. Começa em Conselheiro Lafaiete, Minas Gerais, com uma ideia simples: a comida boa da cidade merece chegar bem, e todo mundo no caminho merece sair ganhando.</p>
     <p class="ab-acts"><a class="btn btn-yellow btn-pill" href="<?= url('/restaurantes') ?>">Matar a fome <?= Icon::svg('arrow', 20) ?></a><a class="btn btn-pill ab-line" href="#caminho">Ver como funciona</a></p></div>
     <div class="ab-hero-photo"><img src="<?= asset('img/cozinha.webp') ?>" alt="Cozinheiro sorrindo ao colocar a comida em uma sacola do Hunger" width="941" height="1292" fetchpriority="high"></div></section>
-<section class="wrap ab-people"><h2>Três fomes, uma mesa só.</h2><div><?php foreach ($people as [$photo, $hunger, $who, $text, $href, $action]): ?>
-    <article><img src="<?= asset('img/' . $photo) ?>" alt="" loading="lazy"><h3><?= $hunger ?></h3><p><b><?= $who ?>.</b> <?= $text ?></p><a class="link" href="<?= url($href) ?>"><?= $action ?></a></article><?php endforeach; ?></div></section>
+<section class="ask"><div class="wrap"><h2>Qual é a sua fome?</h2><?php $this->insert('components/wants', ['wants' => $wants]); ?></div></section>
 <section class="ab-path" id="caminho"><div class="wrap pitch-steps"><h2>Do “deu fome” ao “bom apetite”</h2><ol><?php foreach ($steps as [$name, $text]): ?><li><h3><?= $name ?></h3><p><?= $text ?></p></li><?php endforeach; ?></ol></div></section>
 <section class="ab-money"><div class="wrap"><div><h2>A gente divide a conta na sua frente.</h2><p>Todo pedido de entrega ou retirada mostra para onde vai o seu dinheiro: a parte da loja, a de quem entregou e a do Hunger.</p><p>Na entrega, a ideia é o dinheiro ficar com quem entrega. Por isso o ganho da loja com ela começa em zero.</p></div>
     <div class="ab-bill"><h3>Para onde vai o seu dinheiro</h3><dl><?php foreach ($bill as [$icon, $name, $text]): ?><div><dt><?= Icon::svg($icon, 24) ?><?= $name ?></dt><dd><?= $text ?></dd></div><?php endforeach; ?></dl></div></div></section>

@@ -3,7 +3,7 @@
 use Source\Support\Icon;
 
 $overlay = !empty($overlay);
-$nav = ['inicio' => ['Início', '/'], 'restaurantes' => ['Restaurantes', '/restaurantes'], 'mercados' => ['Mercados', '/mercados'], 'promocoes' => ['Promoções', '/promocoes'], 'entregadores' => ['Entregadores', '/entregadores']];
+$nav = ['inicio' => ['Início', '/'], 'restaurantes' => ['Restaurantes', '/restaurantes'], 'mercados' => ['Mercados', '/mercados'], 'promocoes' => ['Promoções', '/promocoes']];
 $more = ['mercados' => $nav['mercados'], 'promocoes' => $nav['promocoes'], 'hunger-mais' => ['Hunger+', '/hunger-mais'], 'sobre' => ['Sobre', '/sobre'], 'ajuda' => ['Ajuda', '/ajuda'], 'perfil' => $user ? ['Meu perfil', '/perfil'] : ['Entrar', '/entrar']];
 $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders', '/pedidos'], 'favoritos' => ['Favoritos', 'heart', '/favoritos'], 'perfil' => ['Perfil', 'user', '/perfil']];
 ?>
@@ -61,7 +61,7 @@ $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders'
     <footer><p><span>Subtotal</span><b data-cart-subtotal></b></p><a class="btn btn-yellow btn-block" href="<?= url('/finalizar') ?>" data-cart-go>Continuar <?= Icon::svg('arrow', 18) ?></a></footer>
 </div></dialog>
 <dialog class="fullmenu" data-menu aria-label="Menu"><div class="wrap menu-in">
-    <div class="menu-top"><a href="<?= url('/') ?>"><img src="<?= asset('brand/hunger-logo-mono.svg') ?>" alt="Hunger, página inicial" width="150" height="45"></a><button class="tool" type="button" aria-label="Fechar menu" data-menu-close><?= Icon::svg('close', 24) ?></button></div>
+    <div class="menu-top"><a href="<?= url('/') ?>"><img src="<?= asset('brand/hunger-logo-negativa.svg') ?>" alt="Hunger, página inicial" width="150" height="45"></a><button class="tool" type="button" aria-label="Fechar menu" data-menu-close><?= Icon::svg('close', 24) ?></button></div>
     <h2>Qual é a sua fome?</h2><?php $this->insert('components/wants'); ?>
     <nav class="menu-more" aria-label="Mais páginas"><?php foreach ($more as $id => [$label, $href]): ?><a href="<?= url($href) ?>"<?= $current === $id ? ' aria-current="page"' : '' ?>><?= $label ?></a><?php endforeach; ?></nav>
 </div></dialog>
