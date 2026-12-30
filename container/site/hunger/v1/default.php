@@ -17,6 +17,7 @@ $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders'
     <link rel="stylesheet" href="<?= asset('site/site.css') ?>">
     <?php if ($current === 'inicio'): ?><link rel="stylesheet" href="<?= asset('site/fones.css') ?>"><?php endif; ?>
     <?php if (!empty($pitch)): ?><link rel="stylesheet" href="<?= asset('site/pitch.css') ?>"><?php endif; ?>
+    <?php foreach ($styles ?? [] as $style): ?><link rel="stylesheet" href="<?= asset('site/' . $style . '.css') ?>"><?php endforeach; ?>
 </head>
 <body data-csrf="<?php csrf_input(); echo $this->e($_SESSION['csrf_token'] ?? ''); ?>" data-user="<?= $user ? 1 : 0 ?>">
 <a class="sr" href="#conteudo">Ir para o conteúdo</a>

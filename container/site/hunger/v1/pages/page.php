@@ -1,6 +1,5 @@
 <?php $this->layout('default', $this->data());
 $copy = [
- 'sobre' => ['img/cozinha.webp', 'Comida conecta pessoas.', ['Hunger é mais do que um delivery. É a forma mais simples e rápida de transformar a sua fome em bons momentos.', 'Ligamos quem pede, quem prepara e quem entrega: restaurantes e mercados da cidade em um só lugar.'], null, ''],
  'hunger-mais' => ['img/burger.webp', 'Hunger+ está chegando.', ['Será o clube de vantagens do Hunger. Deixe seu e-mail para saber quando abrir.'], 'plus', 'Quero ser avisado'],
  'parceiros' => ['img/cozinha.webp', 'Sua cozinha, mais perto de quem tem fome.', ['Receba pedidos em tempo real, cuide do cardápio e acompanhe as vendas em um painel só.', 'Conte sobre a sua loja e a equipe entra em contato.'], 'store', 'Quero vender'],
  'ajuda' => [null, 'Como podemos ajudar?', ['Acompanhe a situação do pedido em Meus pedidos. Para mudar ou cancelar um pedido já confirmado, fale direto com a loja: o telefone aparece na página dela.', 'A entrega é na portaria ou no portão. O entregador não é obrigado a subir. Se você tem dificuldade de ir até lá, marque "Preciso receber na porta" ao pedir: não custa nada a mais e o entregador já aceita sabendo.', 'O entregador espera 10 minutos depois de avisar que chegou. Fale o código só com o pedido na sua frente: ele confirma que o pedido chegou até você.'], null, ''],

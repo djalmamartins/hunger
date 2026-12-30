@@ -346,6 +346,11 @@ final class Site extends Base
         $pages = ['sobre' => 'Sobre o Hunger', 'hunger-mais' => 'Hunger+', 'parceiros' => 'Venda pelo Hunger',
             'termos' => 'Termos de uso', 'privacidade' => 'Política de privacidade', 'ajuda' => 'Central de ajuda'];
         $slug = (string)($data['slug'] ?? '');
+        if ($slug === 'sobre') {
+            $this->render('about', ['title' => $pages[$slug], 'current' => $slug, 'pitch' => true, 'styles' => ['about'],
+                'description' => 'O Hunger é o delivery que junta quem pede, quem prepara e quem entrega, a partir de Conselheiro Lafaiete, Minas Gerais.']);
+            return;
+        }
         isset($pages[$slug]) ? $this->render('page', ['title' => $pages[$slug], 'current' => $slug, 'slug' => $slug])
             : $this->render('message', ['title' => 'Página não encontrada', 'text' => 'O endereço pode ter mudado.'], 404);
     }
