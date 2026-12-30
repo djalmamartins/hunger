@@ -3,7 +3,8 @@
 use Source\Support\Icon;
 
 $overlay = !empty($overlay);
-$nav = ['inicio' => ['Início', '/'], 'restaurantes' => ['Restaurantes', '/restaurantes'], 'mercados' => ['Mercados', '/mercados'], 'promocoes' => ['Promoções', '/promocoes'], 'hunger-mais' => ['Hunger+', '/hunger-mais'], 'entregadores' => ['Entregadores', '/entregadores'], 'sobre' => ['Sobre', '/sobre']];
+$nav = ['inicio' => ['Início', '/'], 'restaurantes' => ['Restaurantes', '/restaurantes'], 'mercados' => ['Mercados', '/mercados'], 'promocoes' => ['Promoções', '/promocoes']];
+$more = ['mercados' => $nav['mercados'], 'promocoes' => $nav['promocoes'], 'hunger-mais' => ['Hunger+', '/hunger-mais'], 'sobre' => ['Sobre', '/sobre'], 'ajuda' => ['Ajuda', '/ajuda'], 'perfil' => $user ? ['Meu perfil', '/perfil'] : ['Entrar', '/entrar']];
 $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders', '/pedidos'], 'favoritos' => ['Favoritos', 'heart', '/favoritos'], 'perfil' => ['Perfil', 'user', '/perfil']];
 ?>
 <!doctype html>
@@ -33,6 +34,7 @@ $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders'
             <?php else: ?>
             <a class="btn btn-ghost" href="<?= url('/entrar') ?>">Entrar</a><a class="btn btn-yellow btn-pill hide-m" href="<?= url('/cadastro') ?>">Cadastre-se</a>
             <?php endif; ?>
+            <button class="menu-open" type="button" aria-label="Abrir menu" aria-haspopup="dialog" data-menu-open><i></i><span>Menu</span></button>
         </div>
     </div>
 </header>
@@ -57,6 +59,11 @@ $tabs = ['inicio' => ['Início', 'home', '/'], 'pedidos' => ['Pedidos', 'orders'
     <header><h2>Meu pedido</h2><button type="button" data-cart-clear class="link">Limpar</button><button type="button" data-cart-close class="tool" aria-label="Fechar"><?= Icon::svg('close', 22) ?></button></header>
     <p class="cart-store" data-cart-store></p><div class="cart-items" data-cart-items></div>
     <footer><p><span>Subtotal</span><b data-cart-subtotal></b></p><a class="btn btn-yellow btn-block" href="<?= url('/finalizar') ?>" data-cart-go>Continuar <?= Icon::svg('arrow', 18) ?></a></footer>
+</div></dialog>
+<dialog class="fullmenu" data-menu aria-label="Menu"><div class="wrap menu-in">
+    <div class="menu-top"><a href="<?= url('/') ?>"><img src="<?= asset('brand/hunger-logo-mono.svg') ?>" alt="Hunger, página inicial" width="150" height="45"></a><button class="tool" type="button" aria-label="Fechar menu" data-menu-close><?= Icon::svg('close', 24) ?></button></div>
+    <h2>Qual é a sua fome?</h2><?php $this->insert('components/wants'); ?>
+    <nav class="menu-more" aria-label="Mais páginas"><?php foreach ($more as $id => [$label, $href]): ?><a href="<?= url($href) ?>"<?= $current === $id ? ' aria-current="page"' : '' ?>><?= $label ?></a><?php endforeach; ?></nav>
 </div></dialog>
 <script src="<?= asset('shared/cep.js') ?>" defer></script><script src="<?= asset('shared/choices.js') ?>" defer></script><script src="<?= asset('site/site.js') ?>" defer></script>
 </body>

@@ -36,6 +36,12 @@
   $('[data-cart-clear]').onclick = () => { cart = { store: null, items: [] }; save(); };
   drawer.onclick = e => { if (e.target === drawer) drawer.close(); };
 
+  /* menu */
+  const menu = $('[data-menu]');
+  $('[data-menu-open]').onclick = () => menu.showModal();
+  $('[data-menu-close]').onclick = () => menu.close();
+  addEventListener('pageshow', e => { if (e.persisted) menu.close(); }); // voltar no navegador não reabre a página com o menu na frente
+
   /* escolher item */
   const shop = $('[data-shop]'), pick = $('[data-pick]');
   if (shop && pick) {

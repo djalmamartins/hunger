@@ -15,6 +15,7 @@
     <article class="promo promo-dark"><img src="<?= asset('img/banner-burger.webp') ?>" alt="" width="636" height="379" loading="lazy"><div><h2>Sabor em<br>dobro!</h2><p>Ofertas especiais<br>todos os dias.</p><a class="btn btn-yellow btn-pill" href="<?= url('/promocoes') ?>">Ver promoções <?= Icon::svg('arrow', 18) ?></a></div><?php if (!empty($maxOff)): ?><strong class="off">ATÉ<b><?= (int)$maxOff ?>%</b>OFF</strong><?php endif; ?></article>
     <article class="promo promo-yellow"><img src="<?= asset('img/banner-mercado.webp') ?>" alt="" width="446" height="422" loading="lazy"><div><h2>Mercado também é Hunger.</h2><p>Tudo o que você precisa, na sua casa, rapidinho.</p><a class="btn btn-dark btn-pill" href="<?= url('/mercados') ?>">Comprar agora <?= Icon::svg('arrow', 18) ?></a></div></article>
 </section>
+<section class="ask"><div class="wrap"><h2>Qual é a sua fome?</h2><?php $this->insert('components/wants'); ?></div></section>
 <div class="how-app">
 <section class="how"><div class="wrap"><p class="eyebrow">Como funciona</p><h2>É simples, do seu jeito.</h2>
     <ol><?php foreach ([['pin', 'Informe seu endereço'], ['bag', 'Escolha o que você quer'], ['moto', 'Acompanhe em tempo real'], ['smile', 'Receba e aproveite']] as $i => [$icon, $text]): ?><li><i><?= Icon::svg($icon, 29) ?></i><span><b><?= $i + 1 ?></b><?= $text ?></span></li><?php endforeach; ?></ol></div></section>
