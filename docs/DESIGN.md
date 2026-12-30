@@ -15,6 +15,7 @@ Fonte: as 12 imagens do projeto Hunger na Moves (manual, site, painel, pedidos, 
 
 ## O que mudou em relação ao desenho, e por quê
 
+- A página Sobre (`/sobre`) só afirma o que o sistema já faz; o que falta fica em "No forno". Ao lançar os aplicativos, o Hunger+ ou outra cidade, atualize as listas e as perguntas em `about.php`.
 - Botões App Store e Google Play viraram "Instalar no seu celular", porque os aplicativos ainda não existem nas lojas.
 - "Até 50% OFF" mostra o maior desconto que existe de verdade no sistema.
 - O painel ganhou os botões "Iniciar preparo" e "Marcar como pronto", que o desenho não tinha e sem os quais o pedido não anda.
