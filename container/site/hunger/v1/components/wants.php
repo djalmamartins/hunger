@@ -1,7 +1,7 @@
-<?php /** As três fomes: quem quer comer, vender ou entregar. Usado no menu e na página inicial. */
+<?php /** As três fomes: quem quer comer, vender ou entregar. Usado no menu e, com textos maiores, na página Sobre. @var list<array>|null $wants nome, texto, endereço, foto e enquadramento */
 use Source\Support\Icon;
 
-$wants = [
+$wants ??= [
     ['Fome de comer', 'Restaurantes e mercados perto de você.', '/restaurantes', 'img/burger.webp', '50% 45%'],
     ['Fome de vender', 'Sua loja recebendo pedidos por aqui.', '/parceiros', 'img/cozinha.webp', '50% 34%'],
     ['Fome de rodar', 'A fome é deles. O corre é seu.', '/entregadores', 'img/mochila.webp', '60% 40%'],
