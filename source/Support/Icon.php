@@ -60,6 +60,8 @@ final class Icon
         'trash' => '<path d="M4 6.500h16M9 6V3.500h6V6M6 6.500 7 21h10l1-14.500"/>',
         'edit' => '<path d="m4 20 1-4L16.500 4.500l3 3L8 19z"/>',
         'pause' => '<path d="M8.500 5v14M15.500 5v14"/>',
+        'play' => '<path d="M6 3.500v17l14-8.500z"/>',
+        'phone-app' => '<rect x="6.500" y="2.500" width="11" height="19" rx="2.500"/><path d="M10.500 18.500h3"/>',
         'instagram' => '<rect x="3.500" y="3.500" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7v.01"/>',
         'facebook' => '<circle cx="12" cy="12" r="9"/><path d="M12.500 21v-9.500c0-2 1-3 3-3M9.500 13h5.500"/>',
         'tiktok' => '<path d="M14 3v11.500a4 4 0 1 1-4-4M14 3c.3 3 2 4.700 5 5"/>',
